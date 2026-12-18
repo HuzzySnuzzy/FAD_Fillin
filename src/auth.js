@@ -132,7 +132,8 @@ async function callback(req, res) {
     };
     setCookie(res, COOKIE, seal(session), Math.floor((session.exp - Date.now()) / 1000));
     staff.rememberUser(session);
-    res.redirect(saved.next || '/');
+    // Staff land on their dashboard, members on their home page.
+    res.redirect(!saved.next || saved.next === '/' ? (staff.rankOf(me.id) ? '/staff' : '/') : saved.next);
   } catch (err) {
     console.error(`[auth] Login failed: ${err.message}`);
     res.redirect('/?login=failed');

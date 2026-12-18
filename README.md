@@ -8,6 +8,10 @@ It runs as a Pterodactyl server that updates itself from git, next to the existi
 
 ## What's in it
 
+- **Members** land on their own home page after logging in: their tickets (and whether staff are waiting on them), quick links, and every ticket type.
+- **Staff** land on the **staff dashboard**: counts of what's waiting, unclaimed, theirs and finished today, the tickets that need attention, their claimed tickets, recent activity and their Guidance. A staff bar under the menu links Dashboard, Queue, Guidance and (for the system admin) Ranks.
+
+
 - **New website**: home, FAQ, rules, tickets, support us, privacy. Dark neon look in the logo's cyan / magenta / yellow. Works on phones.
 - **Log in with Discord** (Discord's official OAuth; no accounts or passwords on the site).
 - **Staff ranks managed on the site** (*Admin* page, system admins only): add someone by Discord user ID and pick **High Council**, **Admin**, **Moderator** or **Trainee**; change or remove it any time. Changes apply on their next click, and every change is logged. Optionally the matching Discord role is given/removed too.
@@ -55,7 +59,7 @@ Add an Anthropic API key and Claude helps staff (it never approves or denies any
 
 Staff can ask follow-up questions ("they said it was a joke?"), and if they put a ticket code in, add the steps to that ticket as a staff-only note. Every rank can use it. Each staff member sees only their own guidance; High Council and system admins see all of it. Screenshots are deleted after the retention period. Claude only advises: it never acts in Discord.
 
-The rules don't say what punishment fits what, so Claude suggests proportionate options. To make it follow your team's actual approach (warning → timeout → ban, who can ban, etc.), write it in `staffGuidelines` in `data/site.json`.
+Claude follows the punishment system (warnings → strikes → mutes → ban) and the moderation FAQ from `site.json`, and reminds staff to check the member's warning history, which it can't see.
 
 The site text you can edit (FAQ, rules) is also what Claude uses to answer support questions, so keep it accurate.
 
@@ -78,8 +82,10 @@ For HTTPS on your domain, put Nginx, Caddy or a Cloudflare Tunnel in front of th
 
 Updates replace everything that is in git, so put your own things in `data/` (never touched by updates):
 
-- **Text** (FAQ, rules, support links, highlights): copy `content/site.json` to `data/site.json` and edit it in the Pterodactyl file manager. Changes show up on the next page load, no restart. `**bold**` and `[links](https://…)` work. Discord mentions like `<@&123…>` and `<#123…>` in the rules are shown with the names in `mentions`: check those names are right. Fill in `staffGuidelines` with how your team handles warnings and bans; Guidance follows it.
-- **Logo**: upload the FAD logo as `data/branding/logo.png` (or `.webp` / `.svg`). It's used in the header, the home page and as the favicon.
+- **Text** (FAQ, rules, support links, highlights): copy `content/site.json` to `data/site.json` and edit it in the Pterodactyl file manager. Changes show up on the next page load, no restart. `**bold**` and `[links](https://…)` work. Discord mentions like `<@&123…>` and `<#123…>` in the rules are shown with the names in `mentions`: check those names are right. `staffGuidelines` (optional) is extra staff-only advice for Guidance, on top of the punishment system and the moderation FAQ.
+- **Logos**: the FAD emblem (paw) and tag (wordmark) are built in. To swap them, upload `data/branding/emblem.png`, `data/branding/tag.png` and/or `data/branding/favicon.png`.
+- **FAQ**: entries are `{ "q", "a" }`, where `a` can be a list of bullet points; `{ "section", "intro" }` starts a new group (like *General FAQ* and *Moderation FAQ*).
+- **Punishment system**: `punishments` in `site.json` is shown under the rules as strike cards, and Guidance follows it when suggesting what to do.
 
 ### Updates
 

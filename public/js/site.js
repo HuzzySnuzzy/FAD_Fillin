@@ -59,6 +59,35 @@
     update();
   });
 
+  // Cards lean toward the cursor and catch the light (mouse only, and not if reduced motion is on).
+  if (matchMedia('(hover: hover) and (pointer: fine)').matches && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    document.querySelectorAll('.card').forEach((card) => {
+      let frame = 0;
+      card.addEventListener('pointermove', (e) => {
+        cancelAnimationFrame(frame);
+        frame = requestAnimationFrame(() => {
+          const r = card.getBoundingClientRect();
+          const x = (e.clientX - r.left) / r.width;
+          const y = (e.clientY - r.top) / r.height;
+          const strength = Math.max(3, Math.min(9, 2400 / r.width)); // big cards tilt less
+          card.classList.add('tilting');
+          card.style.setProperty('--rx', `${((0.5 - y) * strength).toFixed(2)}deg`);
+          card.style.setProperty('--ry', `${((x - 0.5) * strength).toFixed(2)}deg`);
+          card.style.setProperty('--lift', '-4px');
+          card.style.setProperty('--mx', `${(x * 100).toFixed(1)}%`);
+          card.style.setProperty('--my', `${(y * 100).toFixed(1)}%`);
+          card.style.setProperty('--sx', `${(x * 100).toFixed(1)}%`);
+          card.style.setProperty('--sy', `${(y * 100).toFixed(1)}%`);
+        });
+      });
+      card.addEventListener('pointerleave', () => {
+        cancelAnimationFrame(frame);
+        card.classList.remove('tilting');
+        for (const v of ['--rx', '--ry', '--lift']) card.style.removeProperty(v);
+      });
+    });
+  }
+
   // Copy a ready-made message
   document.querySelectorAll('[data-copy-text]').forEach((btn) => {
     btn.addEventListener('click', async () => {

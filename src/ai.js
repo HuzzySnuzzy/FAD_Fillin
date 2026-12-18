@@ -58,7 +58,6 @@ const TRIAGE_SCHEMA = {
 };
 
 function serverContext(site) {
-  const faq = (site.faq || []).map((f) => `Q: ${f.q}\nA: ${f.a}`).join('\n\n');
   const rules = content.rulesText();
   return `You help the volunteer staff team of ${site.name}, an 18+ furry Discord community, handle support tickets that members open on the community website.
 
@@ -71,7 +70,7 @@ ${rules}
 </server_rules>
 
 <server_faq>
-${content.resolveMentions(faq)}
+${content.faqText()}
 </server_faq>`;
 }
 
@@ -247,7 +246,7 @@ function guidanceSystem(site, askerRank) {
 
 How to answer:
 - Base everything on the rules below. Quote the exact rule line that applies. Don't invent rules; if no rule is broken, say so, and suggest how to calm things down instead.
-- The rules don't set punishments. Follow the staff guidelines below when they say how; otherwise suggest proportionate options (a friendly reminder or warning first for minor first offences, stronger steps for repeated or serious ones) and make clear the decision is staff's.
+- Punishments follow the punishment system below: warnings (verbal for minor issues, written otherwise) that add up to strikes, with the mutes and ban it lists. Say which step fits (e.g. "a written warning"), and remind staff to check the member's warning history, since you can't see it and old warnings roll off after 6 months. Staff may escalate for severe cases: say so when it applies. Make clear the decision is staff's.
 - Be fair: hear both sides, don't assume guilt from one screenshot, and list what you can't tell.
 - Write the messages the staff member can send in a calm, friendly, firm tone that fits a furry community.
 - Escalate to High Council for staff complaints, bans of long-time members, anything legal, or when the guidelines say so.
@@ -260,9 +259,17 @@ How to answer:
 ${content.rulesText()}
 </server_rules>
 
+<punishment_system>
+${content.punishmentText() || 'Not written down.'}
+</punishment_system>
+
+<moderation_faq note="How the server tells members it handles common situations. Follow the same approach.">
+${content.faqText()}
+</moderation_faq>${site.staffGuidelines ? `
+
 <staff_guidelines>
-${content.resolveMentions(site.staffGuidelines || 'None written yet.')}
-</staff_guidelines>`;
+${content.resolveMentions(site.staffGuidelines)}
+</staff_guidelines>` : ''}`;
 }
 
 async function guidanceContent(g, filePath) {

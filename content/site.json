@@ -19,28 +19,77 @@
   ],
   "faq": [
     {
-      "q": "How do I join?",
-      "a": "Click **Join us on Discord** and answer the join questions. Staff review every request. If your request is held or declined, open a [Join request ticket](/tickets/new/entry) here and answer the follow-up questions."
-    },
-    {
-      "q": "Why are you 18+ only?",
-      "a": "Furries After Dark has adult areas and adult conversations, so every member must be at least 18."
+      "section": "General FAQ"
     },
     {
       "q": "How do I open a ticket?",
       "a": "Go to [Tickets](/tickets), log in with Discord and pick what you need. Each ticket type asks for everything staff need up front. You follow your ticket and chat with staff under [My tickets](/me)."
     },
     {
-      "q": "How do I get the 18+ Verified role?",
-      "a": "Open an [Age verification ticket](/tickets/new/age). Only staff see it, and your pictures are deleted as soon as staff decide."
+      "q": "How can I get the Verified Artist/Seller role?",
+      "a": "Open a [Verified Artist ticket](/tickets/new/artist). You'll need a link to your art account, a logged-in screenshot of it, at least 2 finished pieces, and a screenshot of a piece open in your drawing program with the layers visible."
     },
     {
-      "q": "How do I become a Verified Artist/Seller?",
-      "a": "Open a [Verified Artist ticket](/tickets/new/artist). You'll need a link to your art account, a logged-in screenshot of it, at least 2 finished pieces, and a screenshot of a piece open in your drawing program with the layers visible."
+      "q": "Why should I verify my age?",
+      "a": "Verification is in place to protect you, other members and the server itself. Though it is not a requirement, we highly recommend that you verify your age. By verifying, you will receive access to the IRL Lewds sections, Lewd/Extreme Kink Chat and dedicated 18+ verified voice channels. We also give you the Verified 18+ role for peace of mind for yourself, and others. Open an [Age verification ticket](/tickets/new/age) to get started: only staff see it, and your pictures are deleted as soon as staff decide."
+    },
+    {
+      "q": "I left and rejoined the server, can I get my 18+ role and access back?",
+      "a": "Please open an [Age verification ticket](/tickets/new/age) and let us know that you had the role previously. If our logs show that you previously had the role, then we can re-apply it. If we're unable to match or find evidence of this in our logs, then you will need to follow the standard process for age verification again."
     },
     {
       "q": "Who can see my ticket?",
       "a": "The staff team, and for leadership tickets only the leadership team. See the [privacy page](/privacy) for details."
+    },
+    {
+      "section": "Moderation FAQ",
+      "intro": "When issues or concerns are raised, we have processes and procedures in place to ensure that we remain fair, impartial, and also to make sure that we are dealing with them appropriately. We take every report and concern seriously. We take a logical and realistic approach to concerns, and as such, we can only take action based on the evidence presented to us.\n\nPlease see below some common examples as well as our approach towards moderating them."
+    },
+    {
+      "q": "A person in the server has directly made comments, or directly interacted with me in a way that makes me feel uncomfortable or targeted. What do I do?",
+      "a": [
+        "You can DM the user, and in a clear statement, inform them that you're not comfortable with their actions and tell them not to interact with you moving forward. Block the user to prevent any further interaction. Please make sure to screenshot your messages in case you need to use them as evidence at a later date. (If you're not comfortable messaging the user, please [open a ticket](/tickets/new/support) and ask the staff team to put the DNI in place on your behalf if there is too much tension and friction.)",
+        "If any further interactions from the member breach your previous statement, please ensure you have these messages screenshotted and [open a ticket](/tickets/new/support) to address the issue with staff. In the ticket, include the screenshots mentioned above and be prepared to explain your concerns.",
+        "If the evidence is apparent that the user is breaching your statement, this could potentially fall under our harassment rule and will be handled accordingly."
+      ]
+    },
+    {
+      "q": "A new member just joined the server and an existing member immediately began to make harsh, hurtful, unwelcoming, or disrespectful comments towards the new joiner. What do I do?",
+      "a": [
+        "The existing member may just be joking, but this doesn't encourage a welcoming environment. This behavior from the existing member is not OK. New members should be welcomed into the community in a positive and inviting way.",
+        "You can [open a ticket](/tickets/new/support) and report your concern. Where possible provide screenshots or message links relating to the occurrence."
+      ]
+    },
+    {
+      "q": "A person in the server said something that made me feel uncomfortable. It wasn't directed at me personally, but I still felt uncomfortable by what this person said. What do I do?",
+      "a": [
+        "Block the member if you don't like what they are saying. If it isn't directed at you personally, then the best advice is to ignore them.",
+        "In most cases we won't get involved with this if it isn't against our rules.",
+        "We want everyone to feel safe here, though we try to strike a balance where we are allowing people to joke around, have fun and enjoy themselves."
+      ]
+    },
+    {
+      "q": "I have concerns that someone is underage but I'm unable to provide evidence to back it up. What can I do?",
+      "a": [
+        "Each report is dealt with on a case by case basis. Please keep this in mind as each concern is reviewed and taken seriously regardless of evidence shown! Screenshots and/or evidence confirming your suspicions are encouraged and appropriate actions will be taken to ensure the server remains 18+!",
+        "Without evidence to back up the claim, we may not be able to take action. Though genuine concerns will be listened to, and in some cases, the staff team may carry out some additional due diligence tasks in relation to the user of concern."
+      ]
+    },
+    {
+      "q": "I requested art from someone with the Verified Artist role, I've paid them and I still haven't received the art. What do I do?",
+      "a": [
+        "Wait a reasonable amount of time for them to finish the art.",
+        "If you're still waiting, provide them with a clear expectation for when you expect the art to be completed. (Ensure you provide a realistic time frame for them to work on it.)",
+        "Where finished works are not provided, [open a ticket](/tickets/new/support). If the user has the Verified Artist role, staff may get involved to try and help resolve the issue."
+      ]
+    },
+    {
+      "q": "I saw a user do something that is against the rules, or against the law. What do I do?",
+      "a": [
+        "Report it via a [ticket](/tickets/new/support). Attach screenshots or any form of evidence where possible!",
+        "Don't be afraid to open a ticket, even without evidence, each report is taken seriously. However with that said, they're dealt with on a case by case basis so having evidence will make it easier to address the issue.",
+        "For major concerns surrounding a user's activity, please reach out to [Discord Trust and Safety](https://dis.gd/report). As a server, there is only so much we can do; we want to be as fair as possible to every member so without proper evidence there's a high possibility we may not be able to take action."
+      ]
     }
   ],
   "rules": [
@@ -163,5 +212,41 @@
     "1329902529571459153": "#commissions",
     "1133202381182611538": "#price-lists"
   },
-  "staffGuidelines": "(Staff only, used by the Guidance page.) Write how FAD staff handle things here, for example: the warning → mute → kick → ban ladder, how long mutes are, which rank may ban, when to involve High Council, and where to log punishments. Until this is filled in, Claude suggests proportionate options and says the decision is yours."
+  "staffGuidelines": "",
+  "punishments": {
+    "title": "Punishment System",
+    "intro": "Any time rules are broken, staff will issue punishments accordingly. We will run on a four strike system, where you receive a strike after X amount of warnings. Minor issues may be a verbal warning instead of a written warning.",
+    "note": "Warnings/strikes will roll off after 6 months. Staff reserve the right to escalate or increase the severity of the punishment, depending on the severity of the situation.",
+    "strikes": [
+      {
+        "title": "1st Strike",
+        "items": [
+          "Third warning.",
+          "No punishment."
+        ]
+      },
+      {
+        "title": "2nd Strike",
+        "items": [
+          "5th warning.",
+          "Auto 24 hour mute."
+        ]
+      },
+      {
+        "title": "3rd Strike",
+        "items": [
+          "6th warning.",
+          "Auto 3 day mute."
+        ]
+      },
+      {
+        "title": "4th Strike",
+        "items": [
+          "7th warning.",
+          "Permaban from server.",
+          "Can appeal after 3 months."
+        ]
+      }
+    ]
+  }
 }

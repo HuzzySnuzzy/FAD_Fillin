@@ -24,12 +24,15 @@ function md(text) {
 
 const { site, resolveMentions } = require('./content');
 
-function logoSrc() {
-  for (const name of ['logo.png', 'logo.webp', 'logo.svg']) {
+// The emblem (paw) and the tag (FAD wordmark). Files in data/branding/ win over the built-in ones.
+function brandFile(names, fallback) {
+  for (const name of names) {
     if (fs.existsSync(path.join(config.dataDir, 'branding', name))) return `/branding/${name}`;
   }
-  return '/img/logo.svg';
+  return fallback;
 }
+const logoSrc = () => brandFile(['emblem.png', 'emblem.webp', 'emblem.svg', 'logo.png', 'logo.webp', 'logo.svg'], '/img/emblem.png');
+const tagSrc = () => brandFile(['tag.png', 'tag.webp', 'tag.svg'], '/img/tag.png');
 
 const fmtDate = (iso) => new Date(iso).toLocaleString('en-GB', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'UTC' }) + ' UTC';
 
@@ -41,17 +44,23 @@ function layout({ title, user, body, active = '', description }) {
   const s = site();
   const nav = [
     ['/', 'Home'],
-    ['/faq', 'FAQ'],
-    ['/rules', 'Rules'],
     ['/tickets', 'Tickets'],
+    ['/rules', 'Rules'],
+    ['/faq', 'FAQ'],
     ['/support-us', 'Support us'],
   ];
-  if (user && user.staff) nav.push(['/staff', 'Staff']);
-  if (user && user.staff && ai.enabled()) nav.push(['/staff/guidance', 'Guidance']);
-  if (user && user.sysadmin) nav.push(['/admin/staff', 'Admin']);
+  if (user) nav.splice(2, 0, ['/me', 'My tickets']);
   const navHtml = nav
     .map(([href, label]) => `<a href="${href}"${active === href ? ' class="active" aria-current="page"' : ''}>${label}</a>`)
     .join('');
+  const staffNav = user && user.staff
+    ? [['/staff', 'Dashboard'], ['/staff/queue', 'Queue'], ...(ai.enabled() ? [['/staff/guidance', 'Guidance']] : []), ...(user.sysadmin ? [['/admin/staff', 'Ranks']] : [])]
+    : [];
+  const staffBar = staffNav.length
+    ? `<div class="staffbar"><span class="sb-label">// staff</span><nav aria-label="Staff">${staffNav
+        .map(([href, label]) => `<a href="${href}"${active === href ? ' class="active" aria-current="page"' : ''}>${label}</a>`)
+        .join('')}</nav><span class="badge rank-${esc(user.rank)}">${esc(staffRanks.rankLabel(user.rank))}</span></div>`
+    : '';
   const userHtml = user
     ? `<a class="me" href="/me" title="My tickets"><img src="${esc(avatarUrl(user, 64))}" alt="" width="28" height="28"><span>${esc(user.name)}</span></a>
        <a class="logout" href="/logout">Log out</a>`
@@ -68,17 +77,18 @@ function layout({ title, user, body, active = '', description }) {
 <meta property="og:title" content="${esc(title || s.name)}">
 <meta property="og:description" content="${esc(description || s.tagline)}">
 <meta name="theme-color" content="#a020f0">
-<link rel="icon" href="${logoSrc()}">
+<link rel="icon" href="${brandFile(['favicon.png'], '/img/favicon.png')}">
 <link rel="stylesheet" href="/css/site.css">
 <script src="/js/site.js" defer></script>
 </head>
 <body>
 <header class="topbar">
-  <a class="brand" href="/"><img src="${logoSrc()}" alt="" width="40" height="40"><span>${esc(s.short || 'FAD')}</span></a>
+  <a class="brand" href="${user && user.staff ? '/staff' : '/'}" aria-label="${esc(s.name)} home"><img class="brand-emblem" src="${logoSrc()}" alt="" width="38" height="40"><img class="brand-tag" src="${tagSrc()}" alt="${esc(s.short || 'FAD')}" width="80" height="40"></a>
   <button class="nav-toggle" aria-expanded="false" aria-controls="nav">Menu</button>
   <nav id="nav">${navHtml}</nav>
   <div class="account">${userHtml}</div>
 </header>
+${staffBar}
 <main>
 ${body}
 </main>
@@ -95,8 +105,9 @@ ${body}
 function home(user) {
   const s = site();
   const cards = forms
+    .filter((f) => f.audience !== 'staff')
     .slice(0, 3)
-    .map((f) => `<a class="card card-${f.color}" href="/tickets/new/${f.id}"><h3>${esc(f.title)}</h3><p>${esc(f.blurb)}</p><span class="more">Open a ticket →</span></a>`)
+    .map((f) => ticketCard(f))
     .join('');
   return layout({
     user,
@@ -104,23 +115,64 @@ function home(user) {
     body: `
 <section class="hero">
   <div class="glow" aria-hidden="true"></div>
-  <img class="hero-logo" src="${logoSrc()}" alt="${esc(s.name)} logo" width="220" height="220">
+  <img class="hero-tag" src="${tagSrc()}" alt="${esc(s.name)}" width="900" height="452">
   <h1 class="hero-title"><span>Furries</span> <span>After</span> <span>Dark</span></h1>
   <p class="lead">${md(s.tagline)}</p>
   <div class="cta">
     <a class="btn btn-primary" href="${esc(config.discord.inviteUrl)}" target="_blank" rel="noopener">Join us on Discord</a>
-    <a class="btn btn-ghost" href="/tickets">Open a ticket</a>
+    ${config.loginEnabled ? '<a class="btn btn-ghost" href="/login">Log in with Discord</a>' : '<a class="btn btn-ghost" href="/tickets">Open a ticket</a>'}
   </div>
   <p class="age-note">18+ only</p>
 </section>
 <section class="section highlights">
-  ${(s.highlights || []).map((h, i) => `<div class="highlight h${i % 3}"><h2>${esc(h.title)}</h2><p>${md(h.text)}</p></div>`).join('')}
+  ${(s.highlights || []).map((h, i) => `<div class="card card-${ACCENTS[i % 3]} highlight"><p class="kicker">0${i + 1}</p><h2>${esc(h.title)}</h2><p>${md(h.text)}</p></div>`).join('')}
 </section>
 <section class="section">
-  <h2 class="section-title">Tickets, sorted in one go</h2>
+  <p class="kicker center">tickets</p>
+  <h2 class="section-title">Sorted in one go</h2>
   <p class="section-lead">Open a ticket right here. Every ticket type asks for what staff need up front, so there's no back-and-forth.</p>
   <div class="cards">${cards}</div>
   <p class="center"><a href="/tickets">All ticket types →</a></p>
+</section>`,
+  });
+}
+
+const ACCENTS = ['cyan', 'yellow', 'magenta'];
+
+function ticketCard(f) {
+  return `<a class="card card-${f.color}" href="/tickets/new/${f.id}"><h3>${f.sensitive ? '🔒 ' : ''}${esc(f.title)}</h3><p>${esc(f.blurb)}</p><span class="more">Open a ticket →</span></a>`;
+}
+
+// The home page for someone who is logged in: their tickets and what they can do.
+function memberHome(user, subs) {
+  const s = site();
+  const open = subs.filter((x) => ['pending', 'needs_info'].includes(x.status));
+  const waiting = open.filter((x) => x.status === 'needs_info');
+  const recent = subs.filter((x) => !open.includes(x)).slice(0, 3);
+  const row = (x) =>
+    `<li><a href="/me/${esc(x.ref)}"><span><strong>${esc(formTitle(x.formId))}</strong> <code>${esc(x.ref)}</code></span>${memberStatus(x.status)}</a></li>`;
+  const ticketsBox = `<div class="card card-cyan box">
+<p class="kicker">your tickets</p>
+${waiting.length ? `<div class="alert info">Staff are waiting for your answer on ${waiting.length === 1 ? 'a ticket' : `${waiting.length} tickets`}.</div>` : ''}
+${open.length ? `<ul class="ticket-rows">${open.map(row).join('')}</ul>` : '<p class="muted">No open tickets. Need something? Pick a ticket type below.</p>'}
+${recent.length ? `<p class="small muted">Earlier</p><ul class="ticket-rows dim">${recent.map(row).join('')}</ul>` : ''}
+<a class="more" href="/me">All my tickets →</a></div>`;
+  const quick = [
+    ['magenta', '/rules', 'Rules', 'What is and isn\u2019t okay, and the strike system.'],
+    ['yellow', '/faq', 'FAQ', 'Roles, age verification, reporting someone.'],
+    ['cyan', config.discord.inviteUrl, 'Discord', 'Jump back into the server.'],
+  ]
+    .map(([c, href, t, d]) => `<a class="card card-${c} mini" href="${esc(href)}"${href.startsWith('http') ? ' target="_blank" rel="noopener"' : ''}><h3>${t}</h3><p>${esc(d)}</p></a>`)
+    .join('');
+  return layout({
+    user,
+    active: '/',
+    body: `<section class="page wide">
+<div class="welcome"><img src="${esc(avatarUrl(user, 128))}" alt="" width="64" height="64"><div><p class="kicker">welcome back</p><h1 class="plain">Hey ${esc(user.name)}!</h1></div></div>
+${config.discord.guildId && user.member === false ? `<div class="alert info">You're not in the ${esc(s.name)} Discord yet. <a href="${esc(config.discord.inviteUrl)}" target="_blank" rel="noopener">Join first</a>, then come back.</div>` : ''}
+<div class="dash-grid">${ticketsBox}<div class="quick">${quick}</div></div>
+<p class="kicker">open a ticket</p>
+<div class="cards">${forms.filter((f) => f.audience !== 'staff').map(ticketCard).join('')}</div>
 </section>`,
   });
 }
@@ -132,8 +184,24 @@ function faq(user) {
     title: 'FAQ',
     active: '/faq',
     body: `<section class="page"><h1>Frequently asked questions</h1>
-    <div class="faq">${(s.faq || []).map((f) => `<details><summary>${esc(f.q)}</summary><p>${md(f.a)}</p></details>`).join('')}</div></section>`,
+    <div class="faq">${(s.faq || [])
+      .map((f) =>
+        f.section
+          ? `<h2 class="faq-section"><span class="kicker">faq</span>${esc(f.section)}</h2>${paras(f.intro)}`
+          : `<details><summary>${esc(f.q)}</summary>${Array.isArray(f.a) ? `<ul>${f.a.map((x) => `<li>${md(x)}</li>`).join('')}</ul>` : `<p>${md(f.a)}</p>`}</details>`,
+      )
+      .join('')}</div></section>`,
   });
+}
+
+const paras = (text) => (text ? String(text).split(/\n\s*\n/).map((x) => `<p class="muted">${md(x)}</p>`).join('') : '');
+
+function punishmentHtml(p) {
+  if (!p || !p.strikes) return '';
+  return `<h2 id="punishments">${esc(p.title || 'Punishment system')}</h2>${paras(p.intro)}${paras(p.note)}
+<div class="strikes">${p.strikes
+    .map((x, i) => `<div class="card card-${['cyan', 'yellow', 'magenta', 'red'][i] || 'magenta'} strike"><span class="strike-n">${i + 1}</span><div><h3>${esc(x.title)}</h3><ul>${(x.items || []).map((it) => `<li>${md(it)}</li>`).join('')}</ul></div></div>`)
+    .join('')}</div>`;
 }
 
 function rules(user) {
@@ -143,7 +211,8 @@ function rules(user) {
     title: 'Rules',
     active: '/rules',
     body: `<section class="page"><h1>Rules</h1>${s.rulesIntro ? `<p class="muted">${md(s.rulesIntro)}</p>` : ''}
-    <ol class="rules">${(s.rules || []).map((r) => `<li><h3>${md(r.title)}</h3>${r.text ? `<p>${md(r.text)}</p>` : ''}${ruleItems(r.items)}</li>`).join('')}</ol></section>`,
+    <ol class="rules">${(s.rules || []).map((r) => `<li><h3>${md(r.title)}</h3>${r.text ? `<p>${md(r.text)}</p>` : ''}${ruleItems(r.items)}</li>`).join('')}</ol>
+    ${punishmentHtml(s.punishments)}</section>`,
   });
 }
 
@@ -208,11 +277,7 @@ function ticketsHub(user) {
     config.discord.botToken && config.discord.dmOnUpdate ? ", and you'll get a Discord DM when they reply" : ''
   }.</li>
 </ol>
-<div class="cards">${forms
-      .map(
-        (f) => `<a class="card card-${f.color}" href="/tickets/new/${f.id}"><h3>${f.sensitive ? '🔒 ' : ''}${esc(f.title)}</h3><p>${esc(f.blurb)}</p><span class="more">Open a ticket →</span></a>`,
-      )
-      .join('')}</div></section>`,
+<div class="cards">${forms.map(ticketCard).join('')}</div></section>`,
   });
 }
 
@@ -421,7 +486,7 @@ function staffList(user, subs, { status, formId, who, q }) {
   const statuses = ['open', 'pending', 'needs_info', 'approved', 'denied', 'closed', 'all'];
   const visibleForms = forms.filter((f) => staffRanks.can(user, 'view', f));
   const opt = (v, label, cur) => `<option value="${v}"${v === cur ? ' selected' : ''}>${label}</option>`;
-  const filters = `<form class="filters" method="get">
+  const filters = `<form class="filters" method="get" action="/staff/queue">
 <select name="status" aria-label="Status">${statuses.map((s) => opt(s, s === 'open' ? 'Open' : s === 'all' ? 'All' : STATUS_TEXT[s], status)).join('')}</select>
 <select name="form" aria-label="Type"><option value="">All types</option>${visibleForms.map((f) => opt(f.id, esc(f.title), formId)).join('')}</select>
 <select name="who" aria-label="Claimed">${opt('', 'Anyone', who)}${opt('mine', 'Claimed by me', who)}${opt('unclaimed', 'Unclaimed', who)}</select>
@@ -440,7 +505,72 @@ function staffList(user, subs, { status, formId, who, q }) {
         })
         .join('')}</tbody></table>`
     : '<p class="muted">Nothing here. 🎉</p>';
-  return layout({ user, title: 'Staff', active: '/staff', body: `<section class="page wide"><h1>Ticket queue</h1>${filters}${rows}</section>` });
+  return layout({ user, title: 'Ticket queue', active: '/staff/queue', body: `<section class="page wide"><p class="kicker">staff</p><h1>Ticket queue</h1>${filters}${rows}</section>` });
+}
+
+// The staff landing page: what needs doing, what's yours, what just happened.
+function staffDashboard(user, { stats, attention, mine, activity, guidance }) {
+  const tile = (n, label, href, color, hint) =>
+    `<a class="card card-${color} stat" href="${href}"><span class="stat-n">${n}</span><span class="stat-l">${label}</span>${hint ? `<span class="small muted">${hint}</span>` : ''}</a>`;
+  const ticketRow = (x) => {
+    const r = x.ai && x.ai.result;
+    const prio = r && PRIO_BADGE[r.priority] ? `<span class="badge prio-${esc(r.priority)}">${PRIO_BADGE[r.priority]}</span>` : '';
+    return `<li><a href="/staff/${esc(x.ref)}"><img src="${esc(avatarUrl({ id: x.userId, avatar: x.avatar }, 32))}" alt="" width="28" height="28"><span class="tr-main"><span class="tr-line"><strong>${esc(x.name)}</strong> <span class="muted">· ${esc(
+      formTitle(x.formId),
+    )}</span></span><span class="tr-line small muted"><code>${esc(x.ref)}</code> · ${esc(ago(x.updatedAt || x.createdAt))}${x.claimedByName ? ` · ${esc(x.claimedByName)}` : ''}</span></span><span class="tr-badges">${prio}${statusBadge(x.status)}</span></a></li>`;
+  };
+  const list = (items, empty) => (items.length ? `<ul class="ticket-rows">${items.map(ticketRow).join('')}</ul>` : `<p class="muted">${empty}</p>`);
+  const feed = activity.length
+    ? `<ul class="feed">${activity
+        .map(
+          ({ sub, h }) =>
+            `<li><span class="dot ev-${esc(h.action)}"></span><span><strong>${esc(h.role === 'claude' ? 'Claude' : h.byName)}</strong> ${esc(
+              (ACTION_TEXT[h.action] || h.action).replace('this ticket', '').replace('this', '').replace('your ticket', '').trim(),
+            )} <a href="/staff/${esc(sub.ref)}"><code>${esc(sub.ref)}</code></a><br><span class="small muted">${esc(ago(h.at))}</span></span></li>`,
+        )
+        .join('')}</ul>`
+    : '<p class="muted">Nothing yet.</p>';
+  const tools = [
+    ['cyan', '/staff/queue', 'Ticket queue', 'Every ticket you can see, with filters and search.'],
+    ...(ai.enabled() ? [['magenta', '/staff/guidance', 'Guidance', 'Not sure what to do? Show Claude the screenshots.']] : []),
+    ['yellow', '/rules#punishments', 'Rules & strikes', 'The rules and the punishment system, to quote.'],
+    ...(user.sysadmin ? [['cyan', '/admin/staff', 'Staff ranks', 'Add staff and change ranks.']] : []),
+  ]
+    .map(([c, href, t, d]) => `<a class="card card-${c} mini" href="${href}"><h3>${t}</h3><p>${d}</p></a>`)
+    .join('');
+  return layout({
+    user,
+    title: 'Staff dashboard',
+    active: '/staff',
+    body: `<section class="page wide">
+<div class="welcome"><img src="${esc(avatarUrl(user, 128))}" alt="" width="64" height="64"><div><p class="kicker">staff dashboard</p><h1 class="plain">Welcome back, ${esc(user.name)}</h1></div></div>
+<div class="stats">
+${tile(stats.pending, 'Waiting for staff', '/staff/queue?status=pending', 'yellow', stats.hot ? `${stats.hot} high priority` : '')}
+${tile(stats.unclaimed, 'Unclaimed', '/staff/queue?who=unclaimed', 'magenta', 'Open and nobody on it')}
+${tile(stats.mine, 'Claimed by you', '/staff/queue?who=mine', 'cyan', 'Still open')}
+${tile(stats.needsInfo, 'Waiting for member', '/staff/queue?status=needs_info', 'cyan', 'Asked for more info')}
+${tile(stats.done24, 'Finished today', '/staff/queue?status=all', 'yellow', 'Last 24 hours')}
+</div>
+<div class="dash-cols">
+<div class="card card-yellow box"><div class="box-head"><p class="kicker">needs attention</p><a class="more" href="/staff/queue">Queue →</a></div>${list(attention, 'Queue is empty. 🎉')}</div>
+<div class="card card-cyan box"><div class="box-head"><p class="kicker">your tickets</p><a class="more" href="/staff/queue?who=mine">All →</a></div>${list(mine, 'You haven\u2019t claimed anything open. Claim a ticket to put your name on it.')}
+${guidance.length ? `<p class="kicker">your guidance</p><ul class="ticket-rows">${guidance.map((g) => `<li><a href="/staff/guidance/${esc(g.id)}"><span class="tr-main">${esc((g.result?.summary || g.situation || 'Screenshots').slice(0, 80))}<br><span class="small muted"><code>${esc(g.id)}</code> · ${esc(ago(g.createdAt))}</span></span></a></li>`).join('')}</ul>` : ''}</div>
+<div class="card card-magenta box"><p class="kicker">recent activity</p>${feed}</div>
+</div>
+<p class="kicker">tools</p>
+<div class="cards tools">${tools}</div>
+</section>`,
+  });
+}
+
+function ago(iso) {
+  const m = Math.round((Date.now() - new Date(iso).getTime()) / 60000);
+  if (m < 1) return 'just now';
+  if (m < 60) return `${m} min ago`;
+  const h = Math.round(m / 60);
+  if (h < 24) return `${h} h ago`;
+  const d = Math.round(h / 24);
+  return d < 14 ? `${d} day${d === 1 ? '' : 's'} ago` : fmtDate(iso);
 }
 
 function aiPanel(user, sub, form) {
@@ -494,8 +624,8 @@ ${decide ? (open ? '<button class="btn btn-ghost" name="action" value="closed">C
   return layout({
     user,
     title: `${sub.ref} · Staff`,
-    active: '/staff',
-    body: `<section class="page narrow"><p class="crumbs"><a href="/staff">Ticket queue</a> /</p>
+    active: '/staff/queue',
+    body: `<section class="page narrow"><p class="crumbs"><a href="/staff/queue">Ticket queue</a> /</p>
 <h1>${form.sensitive ? '🔒 ' : ''}${esc(form.title)} <code class="ref-small">${esc(sub.ref)}</code></h1>
 <div class="member-card"><img src="${esc(avatarUrl({ id: sub.userId, avatar: sub.avatar }, 96))}" alt="" width="56" height="56">
 <div><strong>${esc(sub.name)}</strong> <span class="muted">@${esc(sub.username)}</span><br><span class="muted">ID <code>${esc(sub.userId)}</code> · Account created ${esc(
@@ -685,6 +815,8 @@ module.exports = {
   esc,
   site,
   home,
+  memberHome,
+  staffDashboard,
   faq,
   rules,
   supportUs,

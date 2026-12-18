@@ -119,7 +119,7 @@ function runTriage(sub, base) {
 
 // ---------- Public pages ----------
 
-app.get('/', (req, res) => send(res, views.home(req.user)));
+app.get('/', (req, res) => send(res, req.user ? views.memberHome(req.user, store.forUser(req.user.id)) : views.home(null)));
 app.get('/faq', (req, res) => send(res, views.faq(req.user)));
 app.get('/rules', (req, res) => send(res, views.rules(req.user)));
 app.get('/support-us', (req, res) => send(res, views.supportUs(req.user)));
@@ -290,6 +290,41 @@ app.get('/files/:ref/:name', auth.requireLogin, (req, res) => {
 const PRIORITY = { urgent: 0, high: 1, normal: 2, low: 3 };
 
 app.get('/staff', auth.requireStaff, (req, res) => {
+  const visible = store.all().filter((s) => {
+    const form = byId(s.formId);
+    return form && canSeeForm(req.user, form);
+  });
+  const open = visible.filter(isOpen);
+  const dayAgo = Date.now() - 86400_000;
+  const queueOrder = (a, b) =>
+    (a.status === 'pending' ? 0 : 1) - (b.status === 'pending' ? 0 : 1) ||
+    (PRIORITY[a.ai?.result?.priority] ?? 2) - (PRIORITY[b.ai?.result?.priority] ?? 2) ||
+    (a.updatedAt || a.createdAt).localeCompare(b.updatedAt || b.createdAt);
+  const stats = {
+    pending: open.filter((s) => s.status === 'pending').length,
+    unclaimed: open.filter((s) => !s.claimedBy).length,
+    mine: open.filter((s) => s.claimedBy === req.user.id).length,
+    needsInfo: open.filter((s) => s.status === 'needs_info').length,
+    hot: open.filter((s) => s.status === 'pending' && ['urgent', 'high'].includes(s.ai?.result?.priority)).length,
+    done24: visible.filter((s) => !isOpen(s) && new Date(s.updatedAt || s.createdAt).getTime() > dayAgo).length,
+  };
+  const activity = visible
+    .flatMap((sub) => (sub.history || []).map((h) => ({ sub, h })))
+    .sort((a, b) => b.h.at.localeCompare(a.h.at))
+    .slice(0, 10);
+  send(
+    res,
+    views.staffDashboard(req.user, {
+      stats,
+      attention: open.filter((s) => s.status === 'pending' && s.claimedBy !== req.user.id).sort(queueOrder).slice(0, 6),
+      mine: open.filter((s) => s.claimedBy === req.user.id).sort(queueOrder).slice(0, 6),
+      activity,
+      guidance: ai.enabled() ? guidance.visibleTo(req.user, false).slice(0, 3) : [],
+    }),
+  );
+});
+
+app.get('/staff/queue', auth.requireStaff, (req, res) => {
   const status = typeof req.query.status === 'string' ? req.query.status : 'open';
   const formId = typeof req.query.form === 'string' ? req.query.form : '';
   const who = typeof req.query.who === 'string' ? req.query.who : '';

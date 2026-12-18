@@ -45,4 +45,20 @@ function rulesText() {
   );
 }
 
-module.exports = { site, resolveMentions, rulesText };
+// FAQ entries: { q, a } where a is text or a list of bullet points; { section, intro } starts a group.
+function faqText() {
+  return resolveMentions(
+    (site().faq || [])
+      .map((f) => (f.section ? `### ${f.section}${f.intro ? `\n${f.intro}` : ''}` : `Q: ${f.q}\nA: ${Array.isArray(f.a) ? f.a.map((x) => `\n- ${x}`).join('') : f.a}`))
+      .join('\n\n'),
+  );
+}
+
+// The strike ladder, as plain text (for Claude).
+function punishmentText() {
+  const p = site().punishments;
+  if (!p) return '';
+  return [p.intro, p.note, ...(p.strikes || []).map((x) => `${x.title}: ${(x.items || []).join(' ')}`)].filter(Boolean).join('\n');
+}
+
+module.exports = { site, resolveMentions, rulesText, faqText, punishmentText };
