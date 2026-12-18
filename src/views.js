@@ -313,7 +313,7 @@ function fieldHtml(field, values, errors) {
       const min = field.minFiles || (field.required ? 1 : 0);
       input = `<div class="drop" data-max="${max}" data-min="${min}">
   <input type="file" id="${id}" name="${field.name}" accept="image/png,image/jpeg,image/webp,image/gif"${max > 1 ? ' multiple' : ''}${describedBy}>
-  <p class="drop-text">Drop ${max > 1 ? `up to ${max} pictures` : 'a picture'} here or <u>browse</u>${min > 1 ? ` (at least ${min})` : ''}. PNG, JPG, WebP or GIF, up to ${config.maxUploadMb} MB each.</p>
+  <p class="drop-text">Drop ${max > 1 ? `up to ${max} pictures` : 'a picture'} here or <u>browse</u>${min > 1 ? ` (at least ${min})` : ''}. You can also paste with Ctrl+V. PNG, JPG, WebP or GIF, up to ${config.maxUploadMb} MB each.</p>
   <div class="previews"></div>
 </div>`;
       break;
@@ -443,7 +443,7 @@ function replyForm(action, csrf, { label, placeholder = '', error = '' }) {
 <input type="hidden" name="_csrf" value="${esc(csrf)}">
 ${error ? `<div class="alert" role="alert">${esc(error)}</div>` : ''}
 <div class="field"><label for="f-note">${esc(label)}</label><textarea id="f-note" name="note" rows="4" maxlength="2000" placeholder="${esc(placeholder)}"></textarea></div>
-<div class="field"><div class="drop" data-max="5" data-min="0"><input type="file" id="f-files" name="files" aria-label="Add pictures" accept="image/png,image/jpeg,image/webp,image/gif" multiple><p class="drop-text">Add up to 5 pictures: drop them here or <u>browse</u>.</p><div class="previews"></div></div></div>
+<div class="field"><div class="drop" data-max="5" data-min="0"><input type="file" id="f-files" name="files" aria-label="Add pictures" accept="image/png,image/jpeg,image/webp,image/gif" multiple><p class="drop-text">Add up to 5 pictures: drop them here, <u>browse</u>, or paste with Ctrl+V.</p><div class="previews"></div></div></div>
 <div class="submit-row"><button class="btn btn-primary" type="submit">Send</button><span class="sending" hidden>Uploading…</span></div>
 </form>`;
 }
@@ -723,7 +723,7 @@ function guidanceHome(user, list, { error = '', situation = '', ticketRef = '' }
 <input type="hidden" name="_csrf" value="${esc(user.csrf)}">
 ${error ? `<div class="alert" role="alert">${esc(error)}</div>` : ''}
 <div class="field"><label for="f-shots">Screenshots</label>
-<div class="drop" data-max="8" data-min="0"><input type="file" id="f-shots" name="shots" accept="image/png,image/jpeg,image/webp,image/gif" multiple><p class="drop-text">Drop up to 8 screenshots here or <u>browse</u>. Crop out anything not needed.</p><div class="previews"></div></div>
+<div class="drop" data-max="8" data-min="0"><input type="file" id="f-shots" name="shots" accept="image/png,image/jpeg,image/webp,image/gif" multiple><p class="drop-text">Drop up to 8 screenshots here, <u>browse</u>, or paste with Ctrl+V. Crop out anything not needed.</p><div class="previews"></div></div>
 <p class="help">⚠️ Never upload anything showing minors, or banned content from rule 6. Describe it in words instead and report it to Discord (dis.gd/report).</p></div>
 <div class="field"><label for="f-situation">What's going on?</label>
 <textarea id="f-situation" name="situation" rows="5" maxlength="4000" placeholder="e.g. Two members are arguing in #general, one keeps pinging the other after being asked to stop. What do I do and what do I say?">${esc(situation)}</textarea></div>

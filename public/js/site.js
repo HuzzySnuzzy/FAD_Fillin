@@ -103,6 +103,8 @@
 
   // Picture pickers: drag & drop, previews, and adding more pictures instead of replacing them.
   const ALLOWED = ['image/png', 'image/jpeg', 'image/webp', 'image/gif'];
+  const pickers = [];
+  let lastPicker = null;
   document.querySelectorAll('.drop').forEach((drop) => {
     const input = drop.querySelector('input[type=file]');
     const previews = drop.querySelector('.previews');
@@ -159,7 +161,36 @@
       e.preventDefault();
       add([...e.dataTransfer.files]);
     });
+    const picker = { drop, add, room: () => max - files.length };
+    pickers.push(picker);
+    ['pointerenter', 'focusin', 'click'].forEach((t) => drop.addEventListener(t, () => (lastPicker = picker)));
   });
+
+  // Paste screenshots with Ctrl+V / Cmd+V. They go to the picture box you last used or
+  // pointed at, else the one in the form you're typing in, else the first one with room.
+  if (pickers.length) {
+    document.addEventListener('paste', (e) => {
+      const images = [...(e.clipboardData?.items || [])]
+        .filter((it) => it.kind === 'file' && it.type.startsWith('image/'))
+        .map((it) => it.getAsFile())
+        .filter(Boolean);
+      if (!images.length) return; // normal text paste
+      e.preventDefault();
+      const visible = pickers.filter((p) => p.drop.offsetParent !== null);
+      const form = document.activeElement && document.activeElement.closest && document.activeElement.closest('form');
+      const target =
+        (lastPicker && visible.includes(lastPicker) && lastPicker) ||
+        (form && visible.find((p) => form.contains(p.drop))) ||
+        visible.find((p) => p.room() > 0) ||
+        visible[0];
+      if (!target) return;
+      const stamp = Date.now();
+      target.add(images.map((f, i) => new File([f], `pasted-${stamp}${images.length > 1 ? `-${i + 1}` : ''}.${(f.type.split('/')[1] || 'png').replace('jpeg', 'jpg')}`, { type: f.type })));
+      target.drop.classList.add('pasted');
+      setTimeout(() => target.drop.classList.remove('pasted'), 700);
+      target.drop.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+    });
+  }
 
   // Confirm buttons ("Close my ticket?")
   document.querySelectorAll('[data-confirm]').forEach((btn) => {

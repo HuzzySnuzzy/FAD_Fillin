@@ -514,3 +514,4 @@ a.card:hover { color: var(--text); }
 .card p.kicker { flex: none; margin-bottom: 8px; }
 .ticket-rows { grid-template-columns: minmax(0, 1fr); }
 .ticket-rows li, .ticket-rows a { min-width: 0; }
+.drop.pasted { border-color: var(--magenta); background: rgba(255, 43, 176, 0.08); }
