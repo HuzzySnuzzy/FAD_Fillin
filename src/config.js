@@ -91,6 +91,7 @@ const config = {
     fallbacks: bool('AI_FALLBACKS', true),
     autoAskMissing: bool('AI_AUTO_ASK_MISSING', false),
     autoAnswer: bool('AI_AUTO_ANSWER', false),
+    chat: bool('AI_CHAT', false),
     leadership: bool('AI_LEADERSHIP', false),
   },
 

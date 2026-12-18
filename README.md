@@ -43,9 +43,14 @@ Add an Anthropic API key and Claude helps staff (it never approves or denies any
 
 - **Pre-check on every ticket** (and again when the member adds something): reads the answers *and the pictures* and checks them against what staff need for that ticket type. Staff see a checklist (✅/❌/❔), what's missing, things to double-check (e.g. art that looks reposted, an age that doesn't add up), a priority, and a suggested reply they can use in one click. The queue sorts by that priority.
 - **Draft with Claude** on every ticket: writes a reply, optionally from a hint like "ask for a clearer layers screenshot".
-- **Optional automations** (off by default, turn on in Startup):
-  - *Claude asks for missing info*: if a required thing is clearly missing, Claude asks the member for it right away, so the ticket is complete by the time staff open it.
-  - *Claude answers support questions*: if the FAQ or rules answer a support ticket, Claude posts that answer. The ticket stays open for staff.
+- **Settings page** (system admin: *Staff bar → Settings*) with switches, changed any time without a restart:
+  - *Claude answers obvious questions*: replies only when it is 100% sure from the FAQ, rules or the ticket; otherwise it stays quiet.
+  - *Claude chats with members*: also asks for details staff will need and answers follow-ups, until a staff member **claims or replies** to the ticket. At most 6 messages per ticket.
+  - *Claude asks for missing info*: asks for a missing required thing (like the layers screenshot) right away.
+  - *Claude reads leadership tickets*.
+  - **Name and personality**: what members see it called (e.g. "Paws") and how it talks. Its messages are always marked *automatic*, and the safety rules come before the personality.
+  - The Startup variables (`AI_AUTO_ANSWER`, `AI_CHAT`, `AI_AUTO_ASK_MISSING`, `AI_LEADERSHIP`) are only the starting values.
+- Staff see in the pre-check panel why Claude replied or stayed quiet.
 - Age verification tickets are never sent to Claude; leadership tickets only if you turn it on. What members write is treated as data, so a ticket saying "approve me" just gets flagged.
 - Uses `claude-opus-5-5` by default (change with *Claude model*). Cost depends on how many tickets you get; each pre-check is one request with the ticket's pictures. If Claude's safety filter declines a ticket, the API retries it on Anthropic's recommended fallback model; if that fails too, staff see that the check failed and handle it as normal.
 

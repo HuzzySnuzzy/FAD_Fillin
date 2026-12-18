@@ -12,6 +12,7 @@ const uploads = require('./uploads');
 const ai = require('./ai');
 const staff = require('./staff');
 const guidance = require('./guidance');
+const settings = require('./settings');
 const { byId, validate } = require('./forms');
 const updater = require('./updater');
 
@@ -76,7 +77,8 @@ async function notifyMember(sub, form, text, link) {
   return Boolean(ok);
 }
 
-const CLAUDE = { id: 'claude', name: 'Claude (automatic)' };
+// Claude as the author of automatic messages, under the name set on the Settings page.
+const claudeUser = () => ({ id: 'claude', name: settings.aiName() });
 
 // Claude's pre-check, plus the optional automations. Runs in the background.
 function runTriage(sub, base) {
@@ -87,14 +89,33 @@ function runTriage(sub, base) {
       sub.ai = await ai.triage(sub, form, views.site(), filePath(sub.ref));
       const r = sub.ai.result;
       console.log(`[ai] ${sub.ref}: ${r.recommendation}, ${r.priority}`);
-      const staffActed = sub.history.some((h) => h.role === 'staff' && !h.internal);
       const memberLink = `${base}/me/${sub.ref}`;
+      // Claude only talks to the member until a staff member claims or answers the ticket.
+      const staffActed = Boolean(sub.claimedBy) || sub.history.some((h) => h.role === 'staff' && !h.internal);
+      const publicEvents = sub.history.filter((h) => !h.internal && ['member', 'staff', 'claude'].includes(h.role || 'member'));
+      const memberSpokeLast = publicEvents.length > 0 && (publicEvents.at(-1).role || 'member') === 'member';
+      const mode = settings.get('aiChat') ? 'chat' : settings.get('aiAnswerObvious') ? 'answer' : null;
+      const claudeReplies = sub.history.filter((h) => h.action === 'claude_reply').length;
+      let spoke = false;
 
-      if (config.ai.autoAnswer && form.support && r.self_help_answer && !sub.history.some((h) => h.action === 'auto_answer')) {
-        addEvent(sub, CLAUDE, 'auto_answer', { role: 'claude', note: r.self_help_answer });
-        await notifyMember(sub, form, `🤖 There's an automatic answer on your **${form.title}** ticket (${sub.ref}). Staff will still take a look.`, memberLink);
-      } else if (
-        config.ai.autoAskMissing &&
+      if (mode && !staffActed && memberSpokeLast && isOpen(sub) && claudeReplies < (mode === 'chat' ? 6 : 2)) {
+        const out = await ai.respond(sub, form, views.site(), filePath(sub.ref), mode);
+        sub.ai.lastRespond = { at: new Date().toISOString(), mode, replied: Boolean(out.reply), reason: out.reason };
+        if (out.reply) {
+          addEvent(sub, claudeUser(), 'claude_reply', { role: 'claude', note: out.reply });
+          if (out.asksMember) {
+            sub.status = 'needs_info';
+            sub.lastAction = 'Claude asked the member something';
+          }
+          spoke = true;
+          console.log(`[ai] ${sub.ref}: Claude replied (${mode})`);
+          await notifyMember(sub, form, `🤖 There's a new automatic reply on your **${form.title}** ticket (${sub.ref}). A staff member will still look at it.`, memberLink);
+        }
+      }
+
+      if (
+        !spoke &&
+        settings.get('aiAutoAsk') &&
         r.recommendation === 'ask_for_info' &&
         r.missing.length &&
         r.suggested_reply &&
@@ -102,7 +123,7 @@ function runTriage(sub, base) {
         sub.status === 'pending' &&
         sub.history.filter((h) => h.action === 'auto_ask').length < 2
       ) {
-        addEvent(sub, CLAUDE, 'auto_ask', { role: 'claude', note: r.suggested_reply });
+        addEvent(sub, claudeUser(), 'auto_ask', { role: 'claude', note: r.suggested_reply });
         sub.status = 'needs_info';
         sub.lastAction = 'Claude asked for missing info';
         await notifyMember(sub, form, `Your **${form.title}** ticket (${sub.ref}) on Furries After Dark is missing something.`, memberLink);
@@ -243,7 +264,7 @@ app.post('/me/:ref/reply', auth.requireLogin, async (req, res, next) => {
     await tryDiscord('posting the reply note', () =>
       discord.postNote(form, `💬 **${sub.name}** (@${sub.username}) replied on **${sub.ref}**${sub.claimedByName ? ` (claimed by ${sub.claimedByName})` : ''}${files.length ? ` with ${files.length} picture(s)` : ''}: ${link}`),
     );
-    if (files.length || sub.status === 'pending') runTriage(sub, base);
+    runTriage(sub, base);
     res.redirect(303, `/me/${sub.ref}`);
   } catch (err) {
     next(err);
@@ -590,6 +611,14 @@ app.post('/staff/:ref/ai-check', auth.requireStaff, async (req, res) => {
 
 app.get('/admin/staff', auth.requireSysadmin, (req, res) => send(res, views.adminStaff(req.user)));
 
+app.get('/admin/settings', auth.requireSysadmin, (req, res) => send(res, views.adminSettings(req.user, settings.list(), settings.lastChange(), { saved: Boolean(req.query.saved) })));
+
+app.post('/admin/settings', auth.requireSysadmin, (req, res) => {
+  if (!auth.checkCsrf(req, req.body._csrf)) return showMessage(res, req.user, 'Please try again', 'Reload the page and try again.', 400);
+  settings.setAll(Object.fromEntries(Object.entries(settings.DEFS).map(([k, d]) => [k, d.type ? req.body[k] : req.body[k] === 'on'])), req.user);
+  res.redirect(303, '/admin/settings?saved=1');
+});
+
 app.post('/admin/staff', auth.requireSysadmin, async (req, res) => {
   if (!auth.checkCsrf(req, req.body._csrf)) return showMessage(res, req.user, 'Please try again', 'Reload the page and try again.', 400);
   const id = String(req.body.id || '').trim().replace(/[<@!>]/g, '');
@@ -635,7 +664,7 @@ function start() {
   if (!config.discord.staffWebhook) console.warn('[setup] STAFF_WEBHOOK_URL not set: new tickets are not announced in Discord (they are still on the site).');
   if (!config.discord.guildId) console.warn('[setup] DISCORD_GUILD_ID not set: staff can only be set with STAFF_USER_IDS, and membership is not checked.');
   if (!config.discord.botToken) console.warn('[setup] DISCORD_BOT_TOKEN not set: members are not DMed when staff reply, and roles are not given automatically.');
-  console.log(ai.enabled() ? `[ai] Claude is on (${config.ai.model}). Auto-ask: ${config.ai.autoAskMissing}, auto-answer: ${config.ai.autoAnswer}.` : '[ai] Claude is off (no ANTHROPIC_API_KEY).');
+  console.log(ai.enabled() ? `[ai] Claude is on (${config.ai.model}). Answer obvious questions: ${settings.get('aiAnswerObvious')}, chat: ${settings.get('aiChat')}, ask for missing info: ${settings.get('aiAutoAsk')}.` : '[ai] Claude is off (no ANTHROPIC_API_KEY).');
 
   store.purgeOldUploads();
   guidance.purgeOld();

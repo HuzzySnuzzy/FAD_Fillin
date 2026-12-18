@@ -54,7 +54,7 @@ function layout({ title, user, body, active = '', description }) {
     .map(([href, label]) => `<a href="${href}"${active === href ? ' class="active" aria-current="page"' : ''}>${label}</a>`)
     .join('');
   const staffNav = user && user.staff
-    ? [['/staff', 'Dashboard'], ['/staff/queue', 'Queue'], ...(ai.enabled() ? [['/staff/guidance', 'Guidance']] : []), ...(user.sysadmin ? [['/admin/staff', 'Ranks']] : [])]
+    ? [['/staff', 'Dashboard'], ['/staff/queue', 'Queue'], ...(ai.enabled() ? [['/staff/guidance', 'Guidance']] : []), ...(user.sysadmin ? [['/admin/staff', 'Ranks'], ['/admin/settings', 'Settings']] : [])]
     : [];
   const staffBar = staffNav.length
     ? `<div class="staffbar"><span class="sb-label">// staff</span><nav aria-label="Staff">${staffNav
@@ -253,7 +253,7 @@ function privacy(user) {
 </ul>
 <h2>Who sees it</h2>
 <p>Only the ${esc(s.name)} staff team, or for leadership tickets only the leadership team. A summary of new tickets is posted in a private staff channel on Discord (for age verification only a link, never the pictures).</p>
-${ai.enabled() ? `<h2>Claude</h2><p>To help our volunteer staff, tickets (except age verification${config.ai.leadership ? '' : ' and leadership tickets'}) are pre-checked by Claude, an AI made by Anthropic, through Anthropic's API. Claude checks that a ticket has what staff need and drafts replies. It never approves or denies anything: staff decide. Staff can also show Claude screenshots of a situation in the server to get advice on applying our rules; those screenshots are deleted after ${config.retentionDays} days.</p>` : ''}
+${ai.enabled() ? `<h2>Claude</h2><p>To help our volunteer staff, tickets (except age verification${config.ai.leadership ? '' : ' and leadership tickets'}) are pre-checked by Claude, an AI made by Anthropic, through Anthropic's API. Claude checks that a ticket has what staff need and drafts replies${require('./settings').get('aiChat') || require('./settings').get('aiAnswerObvious') ? ', and may answer you directly in your ticket until a staff member takes over (those messages are marked as automatic)' : ''}. It never approves or denies anything: staff decide. Staff can also show Claude screenshots of a situation in the server to get advice on applying our rules; those screenshots are deleted after ${config.retentionDays} days.</p>` : ''}
 <h2>How long</h2>
 <p>Age verification pictures are deleted the moment staff approve or deny the ticket, or you close it. Other pictures are deleted ${config.retentionDays > 0 ? `${config.retentionDays} days` : 'some time'} after the ticket is finished. Ask staff in a ticket if you want your answers deleted sooner.</p>
 <h2>What we don't do</h2>
@@ -403,6 +403,7 @@ const ACTION_TEXT = {
   unclaim: 'unclaimed this ticket',
   auto_ask: 'checked your ticket',
   auto_answer: 'answered automatically',
+  claude_reply: 'replied automatically',
 };
 
 function thread(sub, viewer) {
@@ -411,7 +412,7 @@ function thread(sub, viewer) {
     .filter((h) => staffView || !h.internal)
     .map((h) => {
       const role = h.role || (h.by === sub.userId ? 'member' : 'staff');
-      const who = role === 'member' ? (staffView ? h.byName : 'You') : role === 'claude' ? '🤖 Claude' : `${h.byName} (${h.byRank || 'staff'})`;
+      const who = role === 'member' ? (staffView ? h.byName : 'You') : role === 'claude' ? `🤖 ${h.byName === 'Claude (automatic)' ? 'Claude' : h.byName}` : `${h.byName} (${h.byRank || 'staff'})`;
       const bubble = h.note || (h.files && h.files.length);
       return `<li class="msg msg-${role} ev-${esc(h.action)}${h.internal ? ' internal' : ''}${bubble ? '' : ' slim'}">
 <div class="msg-head"><strong>${esc(who)}</strong> <span class="muted">${esc(ACTION_TEXT[h.action] || h.action)}</span>${h.internal ? ' <span class="tag">staff only</span>' : ''}${
@@ -524,7 +525,7 @@ function staffDashboard(user, { stats, attention, mine, activity, guidance }) {
     ? `<ul class="feed">${activity
         .map(
           ({ sub, h }) =>
-            `<li><span class="dot ev-${esc(h.action)}"></span><span><strong>${esc(h.role === 'claude' ? 'Claude' : h.byName)}</strong> ${esc(
+            `<li><span class="dot ev-${esc(h.action)}"></span><span><strong>${esc(h.role === 'claude' ? `🤖 ${h.byName === 'Claude (automatic)' ? 'Claude' : h.byName}` : h.byName)}</strong> ${esc(
               (ACTION_TEXT[h.action] || h.action).replace('this ticket', '').replace('this', '').replace('your ticket', '').trim(),
             )} <a href="/staff/${esc(sub.ref)}"><code>${esc(sub.ref)}</code></a><br><span class="small muted">${esc(ago(h.at))}</span></span></li>`,
         )
@@ -604,6 +605,7 @@ ${r.missing.length ? `<p><strong>Missing:</strong> ${r.missing.map(esc).join('; 
 ${r.flags.length ? `<div class="flags"><strong>Double-check:</strong><ul>${r.flags.map((f) => `<li>${esc(f)}</li>`).join('')}</ul></div>` : ''}
 ${r.reason ? `<p class="muted small">${esc(r.reason)}</p>` : ''}
 ${r.suggested_reply ? `<details><summary>Suggested reply</summary><p class="pre">${esc(r.suggested_reply)}</p><button type="button" class="btn btn-ghost btn-sm" data-use-reply="${esc(r.suggested_reply)}">Use this reply</button></details>` : ''}
+${sub.ai.lastRespond ? `<p class="small"><strong>🤖 ${esc(require('./settings').aiName())} ${sub.ai.lastRespond.replied ? 'replied to the member' : 'stayed quiet'}:</strong> <span class="muted">${esc(sub.ai.lastRespond.reason)}</span></p>` : ''}
 <p class="small muted">Checked ${esc(fmtDate(sub.ai.at))} by ${esc(sub.ai.model)}. Claude can be wrong: look at the pictures yourself before deciding.${sub.aiError ? ` Last re-check failed: ${esc(sub.aiError)}` : ''}</p></div>`;
 }
 
@@ -818,6 +820,41 @@ ${ask}</section>`,
   });
 }
 
+function adminSettings(user, list, last, { saved = false } = {}) {
+  const off = !ai.enabled();
+  const textRows = list
+    .filter((x) => x.type !== 'bool')
+    .map((x) =>
+      x.type === 'textarea'
+        ? `<div class="field"><label for="s-${esc(x.key)}">${esc(x.title)}</label><p class="help">${esc(x.help)}</p><textarea id="s-${esc(x.key)}" name="${esc(x.key)}" rows="3" maxlength="${x.max}"${off ? ' disabled' : ''}>${esc(x.value)}</textarea></div>`
+        : `<div class="field"><label for="s-${esc(x.key)}">${esc(x.title)}</label><p class="help">${esc(x.help)}</p><input type="text" id="s-${esc(x.key)}" name="${esc(x.key)}" maxlength="${x.max}" value="${esc(x.value)}"${off ? ' disabled' : ''}></div>`,
+    )
+    .join('');
+  const rows = list
+    .filter((x) => x.type === 'bool')
+    .map(
+      (x) => `<label class="card card-${x.value ? 'cyan' : 'magenta'} setting"><span class="switch"><input type="checkbox" name="${esc(x.key)}"${x.value ? ' checked' : ''}${off ? ' disabled' : ''}><span class="slider" aria-hidden="true"></span></span><span><strong>${esc(x.title)}</strong><span class="muted">${esc(x.help)}</span></span></label>`,
+    )
+    .join('');
+  return layout({
+    user,
+    title: 'Settings',
+    active: '/admin/settings',
+    body: `<section class="page narrow"><p class="kicker">system admin</p><h1>Settings</h1>
+<p class="lead">What Claude may do on its own. Changes apply right away, no restart.</p>
+${saved ? '<div class="alert ok">Saved.</div>' : ''}${off ? '<div class="alert warn">Claude is off: add an Anthropic API key in the server\u2019s Startup variables first.</div>' : ''}
+<form method="post" action="/admin/settings" class="settings"><input type="hidden" name="_csrf" value="${esc(user.csrf)}">
+<h2>What Claude may do</h2>
+${rows}
+<h2>Name and personality</h2>
+<div class="card card-yellow box">${textRows}</div>
+<p class="help">Whatever is on: Claude never approves, denies or closes tickets, never sees age verification tickets, labels every message it writes as automatic, and stops talking in a ticket once a staff member claims or replies to it. "Chat" includes "answer obvious questions".</p>
+<button class="btn btn-primary"${off ? ' disabled' : ''}>Save settings</button></form>
+${last ? `<p class="small muted">Last changed by ${esc(last.by)} · ${esc(fmtDate(last.at))}</p>` : '<p class="small muted">Not changed yet: these are the values from the server\u2019s Startup variables.</p>'}
+</section>`,
+  });
+}
+
 function message(user, title, text, status = 200) {
   return { status, html: layout({ user, title, body: `<section class="page narrow center"><h1>${esc(title)}</h1><p class="lead">${md(text)}</p><a class="btn btn-ghost" href="/">Home</a></section>` }) };
 }
@@ -839,6 +876,7 @@ module.exports = {
   staffList,
   staffDetail,
   adminStaff,
+  adminSettings,
   guidanceHome,
   guidanceDetail,
   message,
