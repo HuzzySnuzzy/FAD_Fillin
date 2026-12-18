@@ -10,6 +10,7 @@ const views = require('./views');
 const discord = require('./discord');
 const uploads = require('./uploads');
 const ai = require('./ai');
+const staff = require('./staff');
 const { byId, validate } = require('./forms');
 const updater = require('./updater');
 
@@ -40,7 +41,7 @@ const showMessage = (res, user, title, text, status) => {
 };
 const baseUrl = (req) => config.publicUrl || `${req.protocol}://${req.get('host')}`;
 const filePath = (ref) => (f) => path.join(store.uploadDir(ref), f.stored);
-const canSeeForm = (user, form) => Boolean(user && user.staff && (!form.leadership || user.leadership));
+const canSeeForm = (user, form) => staff.can(user, 'view', form);
 const isOpen = (sub) => ['pending', 'needs_info'].includes(sub.status);
 const ROLE_FOR = { artist: () => config.discord.artistRoleId, age: () => config.discord.ageRoleId };
 
@@ -56,6 +57,7 @@ async function tryDiscord(what, fn) {
 
 function addEvent(sub, user, action, extra = {}) {
   const ev = { at: new Date().toISOString(), by: user.id, byName: user.name, role: extra.role || 'staff', action, ...extra };
+  if (ev.role === 'staff' && user.rank) ev.byRank = staff.rankLabel(user.rank);
   sub.history.push(ev);
   return ev;
 }
@@ -354,6 +356,10 @@ app.post('/staff/:ref/action', auth.requireStaff, async (req, res, next) => {
     const action = String(req.body.action || '');
     const note = String(req.body.note || '').trim().slice(0, 2000);
     if (!LABEL[action]) return res.redirect(303, `/staff/${sub.ref}`);
+    const reopening = action === 'reply' && !isOpen(sub);
+    if ((['approved', 'denied', 'closed', 'reopened'].includes(action) || reopening) && !staff.can(req.user, 'decide', form)) {
+      return send(res, views.staffDetail(req.user, sub, form, { error: 'Trainees can reply and leave notes; a moderator or higher approves, denies and closes.', draft: note }), 403);
+    }
     if (['reply', 'denied', 'note'].includes(action) && !note) {
       return send(res, views.staffDetail(req.user, sub, form, { error: 'Write a message first.', draft: note }), 422);
     }
@@ -424,6 +430,39 @@ app.post('/staff/:ref/ai-check', auth.requireStaff, async (req, res) => {
   if (!auth.checkCsrf(req, req.body._csrf)) return showMessage(res, req.user, 'Please try again', 'Reload the page and try again.', 400);
   await runTriage(sub, baseUrl(req));
   res.redirect(303, `/staff/${sub.ref}`);
+});
+
+// ---------- System admin: staff ranks ----------
+
+app.get('/admin/staff', auth.requireSysadmin, (req, res) => send(res, views.adminStaff(req.user)));
+
+app.post('/admin/staff', auth.requireSysadmin, async (req, res) => {
+  if (!auth.checkCsrf(req, req.body._csrf)) return showMessage(res, req.user, 'Please try again', 'Reload the page and try again.', 400);
+  const id = String(req.body.id || '').trim().replace(/[<@!>]/g, '');
+  const rank = req.body.rank === 'none' ? null : String(req.body.rank || '');
+  let before;
+  try {
+    before = staff.setRank(id, rank, req.user);
+  } catch (err) {
+    return send(res, views.adminStaff(req.user, { error: err.message, id }), 422);
+  }
+  const results = [];
+  // Look up the name of someone who hasn't logged in yet.
+  if (!staff.knownUser(id) && discord.botEnabled()) {
+    const u = await tryDiscord('looking up the user', () => discord.getUser(id));
+    if (u) staff.rememberUser({ id: u.id, username: u.username, name: u.global_name || u.username, avatar: u.avatar });
+  }
+  // Keep Discord roles in step with the rank, when set up.
+  const oldRole = staff.discordRoleFor(before);
+  const newRole = staff.discordRoleFor(rank);
+  if (oldRole !== newRole && discord.botEnabled() && config.discord.guildId) {
+    const why = `Rank set to ${staff.rankLabel(rank) || 'none'} by ${req.user.username} on the website`;
+    if (oldRole) results.push((await tryDiscord('removing the old rank role', () => discord.removeRole(id, oldRole, why))) ? 'Old Discord role removed.' : 'Could not remove the old Discord role.');
+    if (newRole) results.push((await tryDiscord('giving the rank role', () => discord.addRole(id, newRole, why))) ? 'Discord role given.' : 'Could not give the Discord role (is the bot role above it?).');
+  }
+  const who = staff.knownUser(id)?.name || id;
+  console.log(`[staff] ${req.user.username} set ${id} from ${before || 'none'} to ${rank || 'none'}`);
+  send(res, views.adminStaff(req.user, { info: [`${who} is now ${rank ? staff.rankLabel(rank) : 'not staff'}.`, ...results].join(' ') }));
 });
 
 // ---------- Errors ----------

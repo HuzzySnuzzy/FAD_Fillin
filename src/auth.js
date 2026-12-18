@@ -6,11 +6,12 @@
 const crypto = require('node:crypto');
 const config = require('./config');
 const discord = require('./discord');
+const staff = require('./staff');
 
 const COOKIE = 'fad_session';
 const STATE_COOKIE = 'fad_oauth';
 const SESSION_DAYS = 7;
-// Staff status is re-read from Discord this often, so removed staff lose access.
+// Server membership is re-read from Discord this often.
 const ROLE_REFRESH_MS = 15 * 60 * 1000;
 
 // Sessions are encrypted (AES-256-GCM), not just signed, because they carry the
@@ -55,13 +56,6 @@ function baseUrl(req) {
   return config.publicUrl || `${req.protocol}://${req.get('host')}`;
 }
 
-function rolesToFlags(userId, roles) {
-  const d = config.discord;
-  const leadership = d.leadershipUserIds.includes(userId) || roles.some((r) => d.leadershipRoleIds.includes(r));
-  const staff = leadership || d.staffUserIds.includes(userId) || roles.some((r) => d.staffRoleIds.includes(r));
-  return { staff, leadership };
-}
-
 // Middleware: puts the logged-in user (or null) on req.user and res.locals.user.
 async function sessionMiddleware(req, res, next) {
   const cookies = parseCookies(req.headers.cookie);
@@ -72,7 +66,7 @@ async function sessionMiddleware(req, res, next) {
   if (session && session.checked + ROLE_REFRESH_MS < Date.now() && session.token) {
     try {
       const member = await discord.memberWithUserToken(session.token);
-      Object.assign(session, rolesToFlags(session.id, member ? member.roles : []), { member: Boolean(member) });
+      session.member = Boolean(member);
     } catch (err) {
       if (err.status === 401) session = null; // token revoked or expired: log in again
       else console.warn(`[auth] Could not refresh roles: ${err.message}`);
@@ -83,6 +77,13 @@ async function sessionMiddleware(req, res, next) {
     }
   }
 
+  // Ranks are read fresh on every request, so a rank change takes effect at once.
+  if (session) {
+    session.rank = staff.rankOf(session.id);
+    session.staff = staff.can(session, 'staff');
+    session.leadership = staff.can(session, 'leadership');
+    session.sysadmin = staff.can(session, 'manageStaff');
+  }
   req.user = session;
   res.locals.user = session;
   next();
@@ -124,13 +125,13 @@ async function callback(req, res) {
       name: (member && member.nick) || me.global_name || me.username,
       avatar: me.avatar,
       member: Boolean(member),
-      ...rolesToFlags(me.id, member ? member.roles : []),
       token: token.access_token,
       checked: Date.now(),
       csrf: crypto.randomBytes(16).toString('base64url'),
       exp: Date.now() + Math.min(SESSION_DAYS * 86400_000, (token.expires_in || 604800) * 1000),
     };
     setCookie(res, COOKIE, seal(session), Math.floor((session.exp - Date.now()) / 1000));
+    staff.rememberUser(session);
     res.redirect(saved.next || '/');
   } catch (err) {
     console.error(`[auth] Login failed: ${err.message}`);
@@ -154,8 +155,14 @@ function requireStaff(req, res, next) {
   next();
 }
 
+function requireSysadmin(req, res, next) {
+  if (!req.user) return res.redirect(`/login?next=${encodeURIComponent(req.originalUrl)}`);
+  if (!req.user.sysadmin) return res.status(403).send('System admins only.');
+  next();
+}
+
 function checkCsrf(req, token) {
   return Boolean(req.user && token && token === req.user.csrf);
 }
 
-module.exports = { _seal: seal, sessionMiddleware, loginRedirect, callback, logout, requireLogin, requireStaff, checkCsrf };
+module.exports = { _seal: seal, sessionMiddleware, loginRedirect, callback, logout, requireLogin, requireStaff, requireSysadmin, checkCsrf };

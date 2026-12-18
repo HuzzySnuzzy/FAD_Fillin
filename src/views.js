@@ -7,6 +7,7 @@ const config = require('./config');
 const { forms, isShown } = require('./forms');
 const { avatarUrl, STATUS_TEXT } = require('./discord');
 const ai = require('./ai');
+const staffRanks = require('./staff');
 
 const esc = (v) =>
   String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
@@ -61,6 +62,7 @@ function layout({ title, user, body, active = '', description }) {
     ['/support-us', 'Support us'],
   ];
   if (user && user.staff) nav.push(['/staff', 'Staff']);
+  if (user && user.sysadmin) nav.push(['/admin/staff', 'Admin']);
   const navHtml = nav
     .map(([href, label]) => `<a href="${href}"${active === href ? ' class="active" aria-current="page"' : ''}>${label}</a>`)
     .join('');
@@ -353,7 +355,7 @@ function thread(sub, viewer) {
     .filter((h) => staffView || !h.internal)
     .map((h) => {
       const role = h.role || (h.by === sub.userId ? 'member' : 'staff');
-      const who = role === 'member' ? (staffView ? h.byName : 'You') : role === 'claude' ? '🤖 Claude' : `${h.byName}${staffView ? '' : ' (staff)'}`;
+      const who = role === 'member' ? (staffView ? h.byName : 'You') : role === 'claude' ? '🤖 Claude' : `${h.byName} (${h.byRank || 'staff'})`;
       const bubble = h.note || (h.files && h.files.length);
       return `<li class="msg msg-${role} ev-${esc(h.action)}${h.internal ? ' internal' : ''}${bubble ? '' : ' slim'}">
 <div class="msg-head"><strong>${esc(who)}</strong> <span class="muted">${esc(ACTION_TEXT[h.action] || h.action)}</span>${h.internal ? ' <span class="tag">staff only</span>' : ''}${
@@ -426,7 +428,7 @@ const REC = {
 
 function staffList(user, subs, { status, formId, who, q }) {
   const statuses = ['open', 'pending', 'needs_info', 'approved', 'denied', 'closed', 'all'];
-  const visibleForms = forms.filter((f) => !f.leadership || user.leadership);
+  const visibleForms = forms.filter((f) => staffRanks.can(user, 'view', f));
   const opt = (v, label, cur) => `<option value="${v}"${v === cur ? ' selected' : ''}>${label}</option>`;
   const filters = `<form class="filters" method="get">
 <select name="status" aria-label="Status">${statuses.map((s) => opt(s, s === 'open' ? 'Open' : s === 'all' ? 'All' : STATUS_TEXT[s], status)).join('')}</select>
@@ -475,6 +477,7 @@ ${r.suggested_reply ? `<details><summary>Suggested reply</summary><p class="pre"
 
 function staffDetail(user, sub, form, { error = '', info = '', draft = '' } = {}) {
   const open = ['pending', 'needs_info'].includes(sub.status);
+  const decide = staffRanks.can(user, 'decide', form);
   const roleId = form.approveRole === 'artist' ? config.discord.artistRoleId : form.approveRole === 'age' ? config.discord.ageRoleId : '';
   const roleNote = form.approveRole ? (roleId && config.discord.botToken ? 'Approving gives the role automatically.' : 'Approving does not give the role automatically: give it in Discord.') : '';
   const dmNote = config.discord.botToken && config.discord.dmOnUpdate ? 'The member gets a Discord DM.' : 'The member sees it under My tickets.';
@@ -491,12 +494,12 @@ ${error ? `<div class="alert" role="alert">${esc(error)}</div>` : ''}${info ? `<
 <div class="field"><label for="f-note">Message</label>${aiDraft}<textarea id="f-note" name="note" rows="5" maxlength="2000" placeholder="Reply to the member, or a note for staff.">${esc(draft)}</textarea>
 <p class="help">${esc(dmNote)} ${esc(roleNote)}${form.sensitive ? ' Approving, denying or closing deletes the ID pictures.' : ''}</p></div>
 <div class="btn-row">
-<button class="btn btn-info" name="action" value="reply">Reply</button>
-${sub.status !== 'approved' ? '<button class="btn btn-approve" name="action" value="approved">Approve</button>' : ''}
-${sub.status !== 'denied' ? '<button class="btn btn-deny" name="action" value="denied">Deny</button>' : ''}
+${open || decide ? '<button class="btn btn-info" name="action" value="reply">Reply</button>' : ''}
+${decide && sub.status !== 'approved' ? '<button class="btn btn-approve" name="action" value="approved">Approve</button>' : ''}
+${decide && sub.status !== 'denied' ? '<button class="btn btn-deny" name="action" value="denied">Deny</button>' : ''}
 <button class="btn btn-ghost" name="action" value="note">Staff-only note</button>
-${open ? '<button class="btn btn-ghost" name="action" value="closed">Close</button>' : '<button class="btn btn-ghost" name="action" value="reopened">Reopen</button>'}
-</div></form>`;
+${decide ? (open ? '<button class="btn btn-ghost" name="action" value="closed">Close</button>' : '<button class="btn btn-ghost" name="action" value="reopened">Reopen</button>') : ''}
+</div>${decide ? '' : '<p class="help">As a trainee you can reply, claim and leave notes. Leave a staff-only note with your recommendation and a moderator or higher will approve or deny.</p>'}</form>`;
   return layout({
     user,
     title: `${sub.ref} · Staff`,
@@ -513,6 +516,64 @@ ${aiPanel(user, sub, form)}
 <h2>Conversation</h2>${thread(sub, 'staff')}
 <h2>Respond</h2>${actions}</section>`,
   });
+}
+
+// ---------- System admin ----------
+
+function adminStaff(user, { error = '', info = '', id = '' } = {}) {
+  const rows = staffRanks.list();
+  const opts = (cur) =>
+    staffRanks.RANKS.map((r) => `<option value="${r.id}"${r.id === cur ? ' selected' : ''}>${r.label}</option>`).join('') + '<option value="none">Remove from staff</option>';
+  const person = (r) => {
+    const u = r.user;
+    return `<span class="who"><img src="${esc(avatarUrl(u || { id: r.id }, 32))}" alt="" width="24" height="24">${u ? `${esc(u.name)} <span class="muted">@${esc(u.username)}</span>` : '<span class="muted">Not logged in yet</span>'}</span><br><code class="small">${esc(r.id)}</code>`;
+  };
+  const table = `<table class="list"><thead><tr><th>Person</th><th>Rank</th><th>Given by</th><th></th></tr></thead><tbody>${rows
+    .map((r) =>
+      r.fixed
+        ? `<tr><td>${person(r)}</td><td><span class="badge rank-system_admin">System admin</span></td><td class="muted">Server settings</td><td></td></tr>`
+        : `<tr><td>${person(r)}</td><td><span class="badge rank-${esc(r.rank)}">${esc(staffRanks.rankLabel(r.rank))}</span></td><td class="muted">${esc(r.byName || '')}<br><span class="small">${esc(fmtDate(r.at))}</span></td>
+<td><form method="post" action="/admin/staff" class="rank-form"><input type="hidden" name="_csrf" value="${esc(user.csrf)}"><input type="hidden" name="id" value="${esc(r.id)}">
+<select name="rank" aria-label="New rank for ${esc(r.user?.name || r.id)}">${opts(r.rank)}</select> <button class="btn btn-ghost btn-sm">Save</button></form></td></tr>`,
+    )
+    .join('')}</tbody></table>`;
+  const log = staffRanks
+    .log()
+    .slice(0, 30)
+    .map((l) => `<li><time>${esc(fmtDate(l.at))}</time> <strong>${esc(l.byName)}</strong> changed ${esc(l.name || l.id)}: ${esc(staffRanks.rankLabel(l.from) || 'not staff')} → ${esc(staffRanks.rankLabel(l.to) || 'not staff')}</li>`)
+    .join('');
+  const perms = `<table class="list perms"><thead><tr><th></th><th>Trainee</th><th>Moderator</th><th>Admin</th><th>High Council</th><th>System admin</th></tr></thead><tbody>
+<tr><td>Read tickets, claim, reply, staff notes, Claude drafts</td><td>✅</td><td>✅</td><td>✅</td><td>✅</td><td>✅</td></tr>
+<tr><td>Approve, deny, close, reopen</td><td>–</td><td>✅</td><td>✅</td><td>✅</td><td>✅</td></tr>
+<tr><td>Age verification tickets (ID pictures)</td><td>–</td><td>✅</td><td>✅</td><td>✅</td><td>✅</td></tr>
+<tr><td>Leadership tickets</td><td>–</td><td>–</td><td>–</td><td>✅</td><td>✅</td></tr>
+<tr><td>Give and change ranks</td><td>–</td><td>–</td><td>–</td><td>–</td><td>✅</td></tr></tbody></table>`;
+  const syncing = discordRolesNote();
+  return layout({
+    user,
+    title: 'Staff ranks',
+    active: '/admin/staff',
+    body: `<section class="page wide"><h1>Staff ranks</h1>
+<p class="lead">Who is staff on the website, and what they can do. Changes apply on their next click.${syncing}</p>
+${error ? `<div class="alert" role="alert">${esc(error)}</div>` : ''}${info ? `<div class="alert ok">${esc(info)}</div>` : ''}
+<form method="post" action="/admin/staff" class="add-staff"><input type="hidden" name="_csrf" value="${esc(user.csrf)}">
+<div class="field"><label for="f-id">Add someone: Discord user ID</label><input type="text" id="f-id" name="id" value="${esc(id)}" inputmode="numeric" placeholder="e.g. 123456789012345678" required>
+<p class="help">In Discord, turn on Developer Mode (Settings → Advanced), then right-click their name → Copy User ID. Their name shows here once they log in to the site${
+      config.discord.botToken ? ' (or right away, with the bot token)' : ''
+    }.</p></div>
+<div class="field"><label for="f-rank">Rank</label><select id="f-rank" name="rank">${staffRanks.RANKS.map((r) => `<option value="${r.id}"${r.id === 'trainee' ? ' selected' : ''}>${r.label}</option>`).join('')}</select></div>
+<button class="btn btn-primary">Add to staff</button></form>
+<h2>Staff</h2>${table}
+<h2>What each rank can do</h2>${perms}
+${log ? `<h2>Recent changes</h2><ul class="rank-log">${log}</ul>` : ''}</section>`,
+  });
+}
+
+function discordRolesNote() {
+  const set = Object.values(config.discord.rankRoleIds).filter(Boolean).length;
+  if (!set) return ' Discord roles are not changed: set the rank role IDs and the bot token in the server settings to keep them in step.';
+  if (!config.discord.botToken) return ' Discord roles are not changed because no bot token is set.';
+  return ' The matching Discord role is given or removed too.';
 }
 
 function snowflakeDate(id) {
@@ -541,5 +602,6 @@ module.exports = {
   myDetail,
   staffList,
   staffDetail,
+  adminStaff,
   message,
 };

@@ -9,7 +9,18 @@ It runs as a Pterodactyl server that updates itself from git, next to the existi
 ## What's in it
 
 - **New website**: home, FAQ, rules, tickets, support us, privacy. Dark neon look in the logo's cyan / magenta / yellow. Works on phones.
-- **Log in with Discord** (no passwords). Staff and leadership are recognised by their roles in the server.
+- **Log in with Discord** (Discord's official OAuth; no accounts or passwords on the site).
+- **Staff ranks managed on the site** (*Admin* page, system admins only): add someone by Discord user ID and pick **High Council**, **Admin**, **Moderator** or **Trainee**; change or remove it any time. Changes apply on their next click, and every change is logged. Optionally the matching Discord role is given/removed too.
+
+  | | Trainee | Moderator | Admin | High Council | System admin |
+  | --- | :-: | :-: | :-: | :-: | :-: |
+  | Read tickets, claim, reply, notes, Claude drafts | ✅ | ✅ | ✅ | ✅ | ✅ |
+  | Approve, deny, close, reopen | | ✅ | ✅ | ✅ | ✅ |
+  | Age verification tickets (ID pictures) | | ✅ | ✅ | ✅ | ✅ |
+  | Leadership tickets | | | | ✅ | ✅ |
+  | Give and change ranks | | | | | ✅ |
+
+  System admins are set in the server settings (`SYSTEM_ADMIN_IDS`, default `309330473857974275`).
 - **Ticket types**:
   - **Verified Artist / Seller**: profile link, logged-in profile screenshot, at least 2 finished pieces, a screenshot with the layers panel showing.
   - **Join request / Entry check**: where they found the server, and *the inviter's username* if a friend invited them, age (18+ enforced), about, rules agreement.
@@ -43,10 +54,10 @@ The site text you can edit (FAQ, rules) is also what Claude uses to answer suppo
 3. **Make a Discord app** at <https://discord.com/developers/applications> (or use your existing bot's app):
    - *OAuth2*: copy the **Client ID**, reset and copy the **Client Secret**, and add the redirect `https://YOUR-SITE/auth/callback` (exactly your Public URL + `/auth/callback`).
 4. **Make webhooks**: in a private staff channel, *Edit Channel → Integrations → Webhooks → New Webhook → Copy URL*. Do the same in a leadership-only channel.
-5. **Fill in the Startup variables** (*Admin → Servers →* the server *→ Startup*): Public URL, server ID, client ID and secret, staff and leadership role IDs, both webhook URLs. (Turn on *Developer Mode* in Discord to right-click → *Copy ID*.)
+5. **Fill in the Startup variables** (*Admin → Servers →* the server *→ Startup*): Public URL, server ID, client ID and secret, system admin user IDs, both webhook URLs. (Turn on *Developer Mode* in Discord to right-click → *Copy ID*.)
 6. **Recommended: bot token** + Verified Artist and 18+ role IDs, so members get a DM when staff reply and roles are given automatically. The bot only needs to be in the server with *Manage Roles*, and its role must be above those roles. Your existing bot's token works too: this site never connects to the gateway, so it won't interfere.
 7. **Optional: Claude.** Create an API key at <https://console.anthropic.com> (*API keys*) and paste it in *Anthropic API key*.
-8. **Start the server**. The console tells you if a setting is missing.
+8. **Start the server**, log in, and give the staff team their ranks on the *Admin* page. Optional: fill in the four rank role IDs so Discord roles follow the website ranks (the bot's role must be above them). The console tells you if a setting is missing.
 9. **Point people to the site**: replace the ticket panel in Discord with a message linking to `https://YOUR-SITE/tickets`.
 
 For HTTPS on your domain, put Nginx, Caddy or a Cloudflare Tunnel in front of the port, then set `COOKIE_SECURE=true` and `TRUST_PROXY=true`.
@@ -89,6 +100,7 @@ Plain Node.js + Express, server-rendered HTML, one small script for picture prev
 | `src/ai.js` | Claude: pre-check, reply drafts, automations. |
 | `src/views.js` | The pages. |
 | `src/server.js` | Routes: opening tickets, member pages, staff queue. |
+| `src/staff.js` | Staff ranks and what each rank can do. |
 | `src/discord.js` | Login, webhooks, optional DMs and roles. |
 | `content/site.json` | Default site text (override in `data/site.json`). |
 | `egg/`, `scripts/` | Pterodactyl egg, start loop, self-updater. |

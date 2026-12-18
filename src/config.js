@@ -70,10 +70,13 @@ const config = {
     guildId: env('DISCORD_GUILD_ID'),
     inviteUrl: env('DISCORD_INVITE_URL', 'https://discord.gg/furriesafterdark'),
     botToken: env('DISCORD_BOT_TOKEN'),
-    staffRoleIds: list('STAFF_ROLE_IDS'),
-    leadershipRoleIds: list('LEADERSHIP_ROLE_IDS'),
-    staffUserIds: list('STAFF_USER_IDS'),
-    leadershipUserIds: list('LEADERSHIP_USER_IDS'),
+    // Optional: Discord roles that follow the ranks given on the website.
+    rankRoleIds: {
+      high_council: env('HIGH_COUNCIL_ROLE_ID'),
+      admin: env('ADMIN_ROLE_ID'),
+      moderator: env('MODERATOR_ROLE_ID'),
+      trainee: env('TRAINEE_ROLE_ID'),
+    },
     staffWebhook: env('STAFF_WEBHOOK_URL'),
     leadershipWebhook: env('LEADERSHIP_WEBHOOK_URL'),
     artistRoleId: env('ARTIST_ROLE_ID'),
@@ -90,6 +93,9 @@ const config = {
     autoAnswer: bool('AI_AUTO_ANSWER', false),
     leadership: bool('AI_LEADERSHIP', false),
   },
+
+  // Discord user IDs that can give and change staff ranks on the website.
+  systemAdminIds: list('SYSTEM_ADMIN_IDS').length ? list('SYSTEM_ADMIN_IDS') : ['309330473857974275'],
 
   maxUploadMb: int('MAX_UPLOAD_MB', 8),
   retentionDays: int('RETENTION_DAYS', 30),

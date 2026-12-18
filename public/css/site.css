@@ -335,3 +335,20 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--c
 .prio-low { background: rgba(168, 159, 182, 0.15); color: var(--muted); }
 .ai-draft { display: flex; gap: 8px; margin-bottom: 8px; }
 .ai-draft input { flex: 1; }
+
+/* ---------- Staff ranks ---------- */
+.rank-system_admin { background: linear-gradient(90deg, var(--cyan), var(--magenta)); color: #111; }
+.rank-high_council { background: rgba(255, 43, 176, 0.2); color: var(--magenta); }
+.rank-admin { background: rgba(255, 232, 26, 0.15); color: var(--yellow); }
+.rank-moderator { background: rgba(46, 230, 230, 0.15); color: var(--cyan); }
+.rank-trainee { background: rgba(168, 159, 182, 0.15); color: var(--text); }
+.rank-form { display: flex; gap: 8px; align-items: center; }
+.rank-form select { width: auto; }
+.add-staff { display: grid; grid-template-columns: 2fr 1fr auto; gap: 12px; align-items: start; padding: 18px; border-radius: var(--radius); background: var(--panel); border: 1px solid var(--line); }
+.add-staff .field { margin: 0; }
+.add-staff .btn { margin-top: 30px; }
+@media (max-width: 760px) { .add-staff { grid-template-columns: 1fr; } .add-staff .btn { margin-top: 0; } }
+.perms td:not(:first-child), .perms th:not(:first-child) { text-align: center; }
+.rank-log { list-style: none; padding: 0; color: var(--muted); }
+.rank-log li { padding: 6px 0; border-bottom: 1px solid var(--line); }
+.rank-log time { font-size: 0.8rem; margin-right: 6px; }

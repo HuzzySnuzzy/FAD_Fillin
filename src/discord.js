@@ -191,7 +191,21 @@ async function addRole(userId, roleId, reason) {
   return true;
 }
 
+async function removeRole(userId, roleId, reason) {
+  if (!botEnabled() || !config.discord.guildId || !roleId) return false;
+  const res = await fetch(`${API}/guilds/${config.discord.guildId}/members/${userId}/roles/${roleId}`, {
+    method: 'DELETE',
+    headers: { Authorization: `Bot ${config.discord.botToken}`, 'X-Audit-Log-Reason': encodeURIComponent(reason).slice(0, 500) },
+  });
+  if (!res.ok && res.status !== 404) throw new DiscordError(res.status, `Could not remove role: ${res.status}`);
+  return true;
+}
+
+const getUser = (id) => (botEnabled() ? call(`/users/${id}`, { bot: true }) : null);
+
 module.exports = {
+  removeRole,
+  getUser,
   DiscordError,
   exchangeCode,
   currentUser,

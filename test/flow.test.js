@@ -54,7 +54,7 @@ test('ticket flow: open, Claude pre-check + auto-ask, staff reply, member reply,
   Object.assign(process.env, {
     DATA_DIR: fs.mkdtempSync(path.join(os.tmpdir(), 'fad-')),
     STAFF_WEBHOOK_URL: `${hook.url}/api/webhooks/1/abc`,
-    STAFF_USER_IDS: '900',
+    SYSTEM_ADMIN_IDS: '900',
     ANTHROPIC_API_KEY: 'test-key',
     ANTHROPIC_BASE_URL: claude.url,
     AI_AUTO_ASK_MISSING: 'true',

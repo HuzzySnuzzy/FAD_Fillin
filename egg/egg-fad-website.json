@@ -90,7 +90,7 @@
         },
         {
             "name": "Discord server ID",
-            "description": "Right-click the server icon -> Copy Server ID (Developer Mode on). Used to read members' roles.",
+            "description": "Right-click the server icon -> Copy Server ID (Developer Mode on). Used to check who is a member.",
             "env_variable": "DISCORD_GUILD_ID",
             "default_value": "",
             "user_viewable": true,
@@ -119,43 +119,13 @@
             "field_type": "text"
         },
         {
-            "name": "Staff role IDs",
-            "description": "Comma-separated role IDs whose members can review forms on the site.",
-            "env_variable": "STAFF_ROLE_IDS",
-            "default_value": "",
+            "name": "System admin user IDs",
+            "description": "Comma-separated Discord user IDs that can give and change staff ranks on the website (Admin page).",
+            "env_variable": "SYSTEM_ADMIN_IDS",
+            "default_value": "309330473857974275",
             "user_viewable": true,
             "user_editable": false,
-            "rules": "nullable|string|max:500",
-            "field_type": "text"
-        },
-        {
-            "name": "Leadership role IDs",
-            "description": "Comma-separated role IDs that can also read Leadership team requests.",
-            "env_variable": "LEADERSHIP_ROLE_IDS",
-            "default_value": "",
-            "user_viewable": true,
-            "user_editable": false,
-            "rules": "nullable|string|max:500",
-            "field_type": "text"
-        },
-        {
-            "name": "Extra staff user IDs",
-            "description": "Optional: comma-separated user IDs that are staff regardless of roles.",
-            "env_variable": "STAFF_USER_IDS",
-            "default_value": "",
-            "user_viewable": true,
-            "user_editable": false,
-            "rules": "nullable|string|max:500",
-            "field_type": "text"
-        },
-        {
-            "name": "Extra leadership user IDs",
-            "description": "Optional: comma-separated user IDs that are leadership regardless of roles.",
-            "env_variable": "LEADERSHIP_USER_IDS",
-            "default_value": "",
-            "user_viewable": true,
-            "user_editable": false,
-            "rules": "nullable|string|max:500",
+            "rules": "required|string|max:500",
             "field_type": "text"
         },
         {
@@ -202,6 +172,46 @@
             "name": "18+ Verified role ID",
             "description": "Optional. Given automatically when an age verification ticket is approved (needs the bot token).",
             "env_variable": "AGE_ROLE_ID",
+            "default_value": "",
+            "user_viewable": true,
+            "user_editable": false,
+            "rules": "nullable|string|max:25",
+            "field_type": "text"
+        },
+        {
+            "name": "High Council role ID",
+            "description": "Optional. Discord role given/removed when someone's website rank changes (needs the bot token).",
+            "env_variable": "HIGH_COUNCIL_ROLE_ID",
+            "default_value": "",
+            "user_viewable": true,
+            "user_editable": false,
+            "rules": "nullable|string|max:25",
+            "field_type": "text"
+        },
+        {
+            "name": "Admin role ID",
+            "description": "Optional. As above, for Admin.",
+            "env_variable": "ADMIN_ROLE_ID",
+            "default_value": "",
+            "user_viewable": true,
+            "user_editable": false,
+            "rules": "nullable|string|max:25",
+            "field_type": "text"
+        },
+        {
+            "name": "Moderator role ID",
+            "description": "Optional. As above, for Moderator.",
+            "env_variable": "MODERATOR_ROLE_ID",
+            "default_value": "",
+            "user_viewable": true,
+            "user_editable": false,
+            "rules": "nullable|string|max:25",
+            "field_type": "text"
+        },
+        {
+            "name": "Trainee role ID",
+            "description": "Optional. As above, for Trainee.",
+            "env_variable": "TRAINEE_ROLE_ID",
             "default_value": "",
             "user_viewable": true,
             "user_editable": false,
