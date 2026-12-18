@@ -22,7 +22,7 @@ function md(text) {
     });
 }
 
-const { site, resolveMentions } = require('./content');
+const { site, resolveMentions, officialAdPlace } = require('./content');
 
 // The emblem (paw) and the tag (FAD wordmark). Files in data/branding/ win over the built-in ones.
 function brandFile(names, fallback) {
@@ -573,6 +573,17 @@ function ago(iso) {
   return d < 14 ? `${d} day${d === 1 ? '' : 's'} ago` : fmtDate(iso);
 }
 
+// Join requests: does "where did you find us" match FAD's official advertising places?
+function adCheck(sub) {
+  if (sub.formId !== 'entry' || !sub.fields || sub.fields.foundVia === 'Invited by a friend') return '';
+  const where = sub.fields.foundDetails || sub.fields.foundVia;
+  const ok = officialAdPlace(where);
+  if (ok === null) return '';
+  return ok
+    ? `<div class="alert ok">✅ <strong>${esc(where)}</strong> is one of FAD's official advertising places.</div>`
+    : `<div class="alert warn">⚠️ <strong>${esc(where)}</strong> is not one of FAD's official advertising places (${esc(site().adPlaces.join(', '))}). Ask them where exactly they saw FAD.</div>`;
+}
+
 function aiPanel(user, sub, form) {
   if (!ai.allowedFor(form)) {
     return form.sensitive ? '<div class="ai-panel muted">🔒 Private ticket: Claude never sees age verification tickets.</div>' : '';
@@ -632,7 +643,7 @@ ${decide ? (open ? '<button class="btn btn-ghost" name="action" value="closed">C
       fmtDate(snowflakeDate(sub.userId)),
     )}${sub.member === false ? ' · <strong>not in the server</strong>' : ''}</span><br><a href="https://discord.com/users/${esc(sub.userId)}" target="_blank" rel="noopener">Open in Discord</a></div>
 <div class="right">${statusBadge(sub.status)}</div></div>
-${aiPanel(user, sub, form)}
+${adCheck(sub)}${aiPanel(user, sub, form)}
 <h2>Ticket</h2>${answers(sub, form)}
 <h2>Conversation</h2>${thread(sub, 'staff')}
 <h2>Respond</h2>${actions}</section>`,

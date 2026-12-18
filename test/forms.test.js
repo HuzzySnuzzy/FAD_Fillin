@@ -45,3 +45,9 @@ test('minecraft usernames are checked', () => {
   assert.ok(validate(form, { ...ok, mcName: 'bad name!' }, {}).errors.mcName);
   assert.deepStrictEqual(validate(form, { ...ok, mcName: 'Steve_01' }, {}).errors, {});
 });
+
+test('join requests: official advertising places are recognised', () => {
+  const { officialAdPlace } = require('../src/content');
+  for (const t of ['Disboard', 'disboard.org', 'Discord.me', 'Discardia', 'FurAffinity', 'saw it on FA', 'e621', 'F-List']) assert.strictEqual(officialAdPlace(t), true, t);
+  for (const t of ['TikTok', 'Reddit', 'Twitter']) assert.strictEqual(officialAdPlace(t), false, t);
+});

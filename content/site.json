@@ -248,5 +248,14 @@
         ]
       }
     ]
-  }
+  },
+  "adPlaces": [
+    "Discardia",
+    "Discord.me",
+    "Disboard",
+    "FurAffinity",
+    "E621",
+    "F-List"
+  ],
+  "_adPlaces": "Staff only, never shown on the site: where FAD is officially advertised. Join requests that name somewhere else are flagged so staff can ask about it."
 }

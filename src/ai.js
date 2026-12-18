@@ -71,7 +71,11 @@ ${rules}
 
 <server_faq>
 ${content.faqText()}
-</server_faq>`;
+</server_faq>${(site.adPlaces || []).length ? `
+
+<official_ad_places note="Staff-only: the only places FAD is officially advertised. Members never see this list, so don't reveal it in replies.">
+${site.adPlaces.join(', ')}
+</official_ad_places>` : ''}`;
 }
 
 function ticketText(sub, form) {

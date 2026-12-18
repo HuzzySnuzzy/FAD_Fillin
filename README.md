@@ -85,6 +85,7 @@ Updates replace everything that is in git, so put your own things in `data/` (ne
 - **Text** (FAQ, rules, support links, highlights): copy `content/site.json` to `data/site.json` and edit it in the Pterodactyl file manager. Changes show up on the next page load, no restart. `**bold**` and `[links](https://…)` work. Discord mentions like `<@&123…>` and `<#123…>` in the rules are shown with the names in `mentions`: check those names are right. `staffGuidelines` (optional) is extra staff-only advice for Guidance, on top of the punishment system and the moderation FAQ.
 - **Logos**: the FAD emblem (paw) and tag (wordmark) are built in. To swap them, upload `data/branding/emblem.png`, `data/branding/tag.png` and/or `data/branding/favicon.png`.
 - **FAQ**: entries are `{ "q", "a" }`, where `a` can be a list of bullet points; `{ "section", "intro" }` starts a new group (like *General FAQ* and *Moderation FAQ*).
+- **Official advertising places** (`adPlaces`, staff-only): on join requests, staff see ✅ or ⚠️ for whether "where did you find us" is one of them, and Claude flags anything else (like TikTok) so staff ask about it.
 - **Punishment system**: `punishments` in `site.json` is shown under the rules as strike cards, and Guidance follows it when suggesting what to do.
 
 ### Updates

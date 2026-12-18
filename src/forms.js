@@ -95,7 +95,8 @@ const forms = [
       'When a join request needs a closer look, staff usually follow up with the same questions. Answer them here and a staff member can look at everything at once.',
     audience: 'anyone',
     aiChecklist: [
-      'Says where they found the server; if a friend invited them, gives that friend\'s username.',
+      'Says exactly where they found the server; if a friend invited them, gives that friend\'s username.',
+      'Where they found it is one of FAD\'s official advertising places (see official_ad_places). If it is anywhere else (for example TikTok), flag it so staff ask them where exactly they saw FAD.',
       'Age is 18 or older and nothing in the answers contradicts it.',
       'The "about yourself" answer is a genuine, personal answer rather than filler.',
       'Agrees to the rules.',
@@ -106,7 +107,7 @@ const forms = [
         label: 'Where did you find us?',
         type: 'select',
         required: true,
-        options: ['Invited by a friend', 'Disboard', 'Another server or partner', 'Social media', 'Search engine', 'Other'],
+        options: ['Invited by a friend', 'A Discord server list', 'A furry or art website', 'Another Discord server', 'Social media', 'Somewhere else'],
       },
       {
         name: 'invitedBy',
@@ -119,11 +120,12 @@ const forms = [
       },
       {
         name: 'foundDetails',
-        label: 'Which server, site or account?',
+        label: 'Where exactly?',
         type: 'text',
         required: true,
         max: 200,
-        showIf: { field: 'foundVia', in: ['Another server or partner', 'Social media', 'Other'] },
+        showIf: { field: 'foundVia', in: ['A Discord server list', 'A furry or art website', 'Another Discord server', 'Social media', 'Somewhere else'] },
+        help: 'The name of the site, server or account where you saw us.',
       },
       {
         name: 'age',

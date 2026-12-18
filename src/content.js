@@ -61,4 +61,15 @@ function punishmentText() {
   return [p.intro, p.note, ...(p.strikes || []).map((x) => `${x.title}: ${(x.items || []).join(' ')}`)].filter(Boolean).join('\n');
 }
 
-module.exports = { site, resolveMentions, rulesText, faqText, punishmentText };
+// Is this one of FAD's official advertising places? true / false, or null if there's no list or nothing to check.
+function officialAdPlace(text) {
+  const places = site().adPlaces || [];
+  const t = String(text || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+  if (!places.length || !t) return null;
+  return places.some((p) => {
+    const k = p.toLowerCase().replace(/[^a-z0-9]/g, '');
+    return k && (t.includes(k) || (k === 'furaffinity' && /\bfa\b/i.test(text)));
+  });
+}
+
+module.exports = { site, resolveMentions, rulesText, faqText, punishmentText, officialAdPlace };
