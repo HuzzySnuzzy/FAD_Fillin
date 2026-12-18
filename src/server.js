@@ -1,5 +1,6 @@
 'use strict';
 
+const fs = require('node:fs');
 const path = require('node:path');
 const express = require('express');
 const config = require('./config');
@@ -8,6 +9,7 @@ const store = require('./store');
 const views = require('./views');
 const discord = require('./discord');
 const uploads = require('./uploads');
+const ai = require('./ai');
 const { byId, validate } = require('./forms');
 const updater = require('./updater');
 
@@ -38,7 +40,9 @@ const showMessage = (res, user, title, text, status) => {
 };
 const baseUrl = (req) => config.publicUrl || `${req.protocol}://${req.get('host')}`;
 const filePath = (ref) => (f) => path.join(store.uploadDir(ref), f.stored);
-const canSeeForm = (user, form) => !form.leadership || user.leadership;
+const canSeeForm = (user, form) => Boolean(user && user.staff && (!form.leadership || user.leadership));
+const isOpen = (sub) => ['pending', 'needs_info'].includes(sub.status);
+const ROLE_FOR = { artist: () => config.discord.artistRoleId, age: () => config.discord.ageRoleId };
 
 // Runs a Discord side effect without letting a Discord outage break the page.
 async function tryDiscord(what, fn) {
@@ -48,6 +52,66 @@ async function tryDiscord(what, fn) {
     console.warn(`[discord] ${what} failed: ${err.message}`);
     return undefined;
   }
+}
+
+function addEvent(sub, user, action, extra = {}) {
+  const ev = { at: new Date().toISOString(), by: user.id, byName: user.name, role: extra.role || 'staff', action, ...extra };
+  sub.history.push(ev);
+  return ev;
+}
+
+// Age-verification pictures are deleted as soon as the ticket is decided.
+function purgeSensitive(sub, form) {
+  if (!form.sensitive || isOpen(sub) || sub.filesPurged) return;
+  fs.rmSync(store.uploadDir(sub.ref), { recursive: true, force: true });
+  sub.filesPurged = true;
+}
+
+async function notifyMember(sub, form, text, link) {
+  if (!discord.botEnabled() || !config.discord.dmOnUpdate) return null;
+  const ok = await tryDiscord('sending a DM', () => discord.dmUser(sub.userId, `${text}\n\nOpen your ticket: ${link}`));
+  return Boolean(ok);
+}
+
+const CLAUDE = { id: 'claude', name: 'Claude (automatic)' };
+
+// Claude's pre-check, plus the optional automations. Runs in the background.
+function runTriage(sub, base) {
+  const form = byId(sub.formId);
+  if (!ai.allowedFor(form)) return Promise.resolve();
+  return ai.enqueue(async () => {
+    try {
+      sub.ai = await ai.triage(sub, form, views.site(), filePath(sub.ref));
+      const r = sub.ai.result;
+      console.log(`[ai] ${sub.ref}: ${r.recommendation}, ${r.priority}`);
+      const staffActed = sub.history.some((h) => h.role === 'staff' && !h.internal);
+      const memberLink = `${base}/me/${sub.ref}`;
+
+      if (config.ai.autoAnswer && form.support && r.self_help_answer && !sub.history.some((h) => h.action === 'auto_answer')) {
+        addEvent(sub, CLAUDE, 'auto_answer', { role: 'claude', note: r.self_help_answer });
+        await notifyMember(sub, form, `🤖 There's an automatic answer on your **${form.title}** ticket (${sub.ref}). Staff will still take a look.`, memberLink);
+      } else if (
+        config.ai.autoAskMissing &&
+        r.recommendation === 'ask_for_info' &&
+        r.missing.length &&
+        r.suggested_reply &&
+        !staffActed &&
+        sub.status === 'pending' &&
+        sub.history.filter((h) => h.action === 'auto_ask').length < 2
+      ) {
+        addEvent(sub, CLAUDE, 'auto_ask', { role: 'claude', note: r.suggested_reply });
+        sub.status = 'needs_info';
+        sub.lastAction = 'Claude asked for missing info';
+        await notifyMember(sub, form, `Your **${form.title}** ticket (${sub.ref}) on Furries After Dark is missing something.`, memberLink);
+      }
+      sub.aiError = null;
+    } catch (err) {
+      console.warn(`[ai] ${sub.ref}: ${err.message}`);
+      sub.aiError = err.message;
+    }
+    await store.update(sub);
+    await tryDiscord('updating the staff message', () => discord.updateSubmissionMessage(sub, form, `${base}/staff/${sub.ref}`));
+  });
 }
 
 // ---------- Public pages ----------
@@ -64,31 +128,32 @@ app.get('/login', auth.loginRedirect);
 app.get('/auth/callback', auth.callback);
 app.get('/logout', auth.logout);
 
-// ---------- Forms ----------
+// ---------- Opening a ticket ----------
 
-app.get('/forms', (req, res) => send(res, views.formsHub(req.user)));
+app.get('/forms', (req, res) => res.redirect(301, '/tickets'));
+app.get('/forms/:id', (req, res) => res.redirect(301, `/tickets/new/${encodeURIComponent(req.params.id)}`));
+app.get('/tickets', (req, res) => send(res, views.ticketsHub(req.user)));
 
-app.get('/forms/:id', (req, res) => {
+app.get('/tickets/new/:id', (req, res) => {
   const form = byId(req.params.id);
-  if (!form) return showMessage(res, req.user, 'Not found', 'That form does not exist. [See all forms](/forms).', 404);
-  if (form.guide) return send(res, views.ageGuide(req.user));
+  if (!form) return showMessage(res, req.user, 'Not found', 'That ticket type does not exist. [See all ticket types](/tickets).', 404);
   send(res, views.formPage(req.user, form));
 });
 
-app.post('/forms/:id', auth.requireLogin, async (req, res, next) => {
+app.post('/tickets/new/:id', auth.requireLogin, async (req, res, next) => {
   try {
     const form = byId(req.params.id);
-    if (!form || form.guide) return showMessage(res, req.user, 'Not found', 'That form does not exist.', 404);
+    if (!form) return showMessage(res, req.user, 'Not found', 'That ticket type does not exist.', 404);
     if (form.audience === 'member' && config.discord.guildId && !req.user.member) return send(res, views.formPage(req.user, form));
 
     const ref = store.newRef();
     const parsed = await uploads.parse(req, store.uploadDir(ref));
-    if (!auth.checkCsrf(req, parsed.values._csrf)) return showMessage(res, req.user, 'Please try again', 'Your session changed. Go back, reload the page and send the form again.', 400);
+    if (!auth.checkCsrf(req, parsed.values._csrf)) return showMessage(res, req.user, 'Please try again', 'Your session changed. Go back, reload the page and send it again.', 400);
 
-    // One open request per form per person, so nobody floods the staff channel.
-    const open = store.forUser(req.user.id).find((s) => s.formId === form.id && ['pending', 'needs_info'].includes(s.status));
+    // One open ticket per type per person, so nobody floods the queue.
+    const open = store.forUser(req.user.id).find((s) => s.formId === form.id && isOpen(s));
     if (open) {
-      return showMessage(res, req.user, 'You already have one open', `Your **${form.title}** request [${open.ref}](/me/${open.ref}) is still open. You can add more info to it there.`, 409);
+      return showMessage(res, req.user, 'You already have one open', `Your **${form.title}** ticket [${open.ref}](/me/${open.ref}) is still open. Add to it there.`, 409);
     }
 
     const { errors, clean } = validate(form, parsed.values, parsed.files);
@@ -113,45 +178,47 @@ app.post('/forms/:id', auth.requireLogin, async (req, res, next) => {
       files,
       createdAt: now,
       updatedAt: now,
-      history: [{ at: now, by: req.user.id, byName: req.user.name, action: 'submitted' }],
+      history: [{ at: now, by: req.user.id, byName: req.user.name, role: 'member', action: 'submitted' }],
     });
-    console.log(`[forms] ${sub.ref} ${form.id} from @${sub.username} (${sub.userId})`);
+    console.log(`[tickets] ${sub.ref} ${form.id} from @${sub.username} (${sub.userId})`);
 
-    const msgId = await tryDiscord('posting to the staff channel', () =>
-      discord.postSubmission(sub, form, `${baseUrl(req)}/staff/${sub.ref}`, filePath(sub.ref)),
-    );
+    const base = baseUrl(req);
+    const msgId = await tryDiscord('posting to the staff channel', () => discord.postSubmission(sub, form, `${base}/staff/${sub.ref}`, filePath(sub.ref)));
     if (msgId) {
       sub.webhookMessageId = msgId;
       store.update(sub);
     }
-    res.redirect(303, `/submitted/${sub.ref}`);
+    runTriage(sub, base);
+    res.redirect(303, `/me/${sub.ref}?new=1`);
   } catch (err) {
     next(err);
   }
 });
 
-app.get('/submitted/:ref', auth.requireLogin, (req, res) => {
-  const sub = store.byRef(req.params.ref);
-  if (!sub || sub.userId !== req.user.id) return showMessage(res, req.user, 'Not found', 'No request with that code.', 404);
-  send(res, views.submitted(req.user, sub, byId(sub.formId)));
-});
-
-// ---------- Member's own requests ----------
+// ---------- Member's own tickets ----------
 
 app.get('/me', auth.requireLogin, (req, res) => send(res, views.myList(req.user, store.forUser(req.user.id))));
 
-app.get('/me/:ref', auth.requireLogin, (req, res) => {
+function ownTicket(req, res) {
   const sub = store.byRef(req.params.ref);
-  if (!sub || sub.userId !== req.user.id) return showMessage(res, req.user, 'Not found', 'No request with that code.', 404);
-  send(res, views.myDetail(req.user, sub, byId(sub.formId)));
+  if (!sub || sub.userId !== req.user.id) {
+    showMessage(res, req.user, 'Not found', 'No ticket with that code.', 404);
+    return null;
+  }
+  return sub;
+}
+
+app.get('/me/:ref', auth.requireLogin, (req, res) => {
+  const sub = ownTicket(req, res);
+  if (sub) send(res, views.myDetail(req.user, sub, byId(sub.formId), { justOpened: Boolean(req.query.new) }));
 });
 
 app.post('/me/:ref/reply', auth.requireLogin, async (req, res, next) => {
   try {
-    const sub = store.byRef(req.params.ref);
-    if (!sub || sub.userId !== req.user.id) return showMessage(res, req.user, 'Not found', 'No request with that code.', 404);
+    const sub = ownTicket(req, res);
+    if (!sub) return;
     const form = byId(sub.formId);
-    if (!['pending', 'needs_info'].includes(sub.status)) return res.redirect(303, `/me/${sub.ref}`);
+    if (!isOpen(sub)) return res.redirect(303, `/me/${sub.ref}`);
     const parsed = await uploads.parse(req, store.uploadDir(sub.ref));
     if (!auth.checkCsrf(req, parsed.values._csrf)) return showMessage(res, req.user, 'Please try again', 'Reload the page and send it again.', 400);
     const note = String(parsed.values.note || '').trim().slice(0, 2000);
@@ -163,112 +230,201 @@ app.post('/me/:ref/reply', auth.requireLogin, async (req, res, next) => {
     const files = await parsed.save();
     sub.files.push(...files.map((f) => ({ ...f, field: '_reply' })));
     sub.filesPurged = false;
-    sub.history.push({ at: new Date().toISOString(), by: req.user.id, byName: req.user.name, action: 'replied', note, files });
+    addEvent(sub, req.user, 'replied', { role: 'member', note, files });
     sub.status = 'pending';
-    sub.lastAction = 'member added more info';
+    sub.lastAction = 'member replied';
     await store.update(sub);
-    const link = `${baseUrl(req)}/staff/${sub.ref}`;
+    const base = baseUrl(req);
+    const link = `${base}/staff/${sub.ref}`;
     await tryDiscord('updating the staff message', () => discord.updateSubmissionMessage(sub, form, link));
     await tryDiscord('posting the reply note', () =>
-      discord.postNote(form, `📎 **${sub.name}** (@${sub.username}) added more info to **${sub.ref}**${files.length ? ` with ${files.length} picture(s)` : ''}: ${link}`),
+      discord.postNote(form, `💬 **${sub.name}** (@${sub.username}) replied on **${sub.ref}**${sub.claimedByName ? ` (claimed by ${sub.claimedByName})` : ''}${files.length ? ` with ${files.length} picture(s)` : ''}: ${link}`),
     );
+    if (files.length || sub.status === 'pending') runTriage(sub, base);
     res.redirect(303, `/me/${sub.ref}`);
   } catch (err) {
     next(err);
   }
 });
 
-// Pictures: visible to the member who sent them and to staff who may see that form.
+app.post('/me/:ref/close', auth.requireLogin, async (req, res) => {
+  const sub = ownTicket(req, res);
+  if (!sub) return;
+  if (!auth.checkCsrf(req, req.body._csrf)) return showMessage(res, req.user, 'Please try again', 'Reload the page and try again.', 400);
+  const form = byId(sub.formId);
+  if (isOpen(sub)) {
+    addEvent(sub, req.user, 'closed', { role: 'member' });
+    sub.status = 'closed';
+    sub.lastAction = 'closed by the member';
+    purgeSensitive(sub, form);
+    await store.update(sub);
+    await tryDiscord('updating the staff message', () => discord.updateSubmissionMessage(sub, form, `${baseUrl(req)}/staff/${sub.ref}`));
+  }
+  res.redirect(303, `/me/${sub.ref}`);
+});
+
+// Small JSON endpoint the ticket page polls, so new messages show up without reloading.
+app.get('/api/tickets/:ref/stamp', auth.requireLogin, (req, res) => {
+  const sub = store.byRef(req.params.ref);
+  const form = sub && byId(sub.formId);
+  if (!sub || (sub.userId !== req.user.id && !canSeeForm(req.user, form))) return res.status(404).json({});
+  res.set('Cache-Control', 'no-store').json({ stamp: `${sub.updatedAt}|${sub.history.length}|${sub.ai ? sub.ai.at : ''}` });
+});
+
+// Pictures: visible to the member who sent them and to staff who may see that ticket type.
 app.get('/files/:ref/:name', auth.requireLogin, (req, res) => {
   const sub = store.byRef(req.params.ref);
   const form = sub && byId(sub.formId);
-  const allowed = sub && (sub.userId === req.user.id || (req.user.staff && canSeeForm(req.user, form)));
+  const allowed = sub && (sub.userId === req.user.id || canSeeForm(req.user, form));
   const file = allowed && sub.files.find((f) => f.stored === req.params.name);
   if (!file || sub.filesPurged) return res.status(404).send('Not found');
-  res.set('Cache-Control', 'private, max-age=3600');
+  res.set('Cache-Control', form.sensitive ? 'no-store' : 'private, max-age=3600');
   res.type(file.type).sendFile(filePath(sub.ref)(file));
 });
 
 // ---------- Staff ----------
 
+const PRIORITY = { urgent: 0, high: 1, normal: 2, low: 3 };
+
 app.get('/staff', auth.requireStaff, (req, res) => {
   const status = typeof req.query.status === 'string' ? req.query.status : 'open';
   const formId = typeof req.query.form === 'string' ? req.query.form : '';
+  const who = typeof req.query.who === 'string' ? req.query.who : '';
   const q = typeof req.query.q === 'string' ? req.query.q.trim().toLowerCase().replace(/^@/, '') : '';
-  const subs = store.all().filter((s) => {
+  let subs = store.all().filter((s) => {
     const form = byId(s.formId);
     if (!form || !canSeeForm(req.user, form)) return false;
-    if (status === 'open' && !['pending', 'needs_info'].includes(s.status)) return false;
+    if (status === 'open' && !isOpen(s)) return false;
     if (!['open', 'all'].includes(status) && s.status !== status) return false;
     if (formId && s.formId !== formId) return false;
+    if (who === 'mine' && s.claimedBy !== req.user.id) return false;
+    if (who === 'unclaimed' && s.claimedBy) return false;
     if (q && !(s.ref.toLowerCase().includes(q) || s.username.toLowerCase().includes(q) || s.name.toLowerCase().includes(q) || s.userId === q)) return false;
     return true;
   });
-  send(res, views.staffList(req.user, subs, { status, formId, q }));
+  if (status === 'open' || status === 'pending') {
+    // Queue order: waiting for staff first, then by Claude's priority, then oldest first.
+    subs = subs.sort(
+      (a, b) =>
+        (a.status === 'pending' ? 0 : 1) - (b.status === 'pending' ? 0 : 1) ||
+        (PRIORITY[a.ai?.result?.priority] ?? 2) - (PRIORITY[b.ai?.result?.priority] ?? 2) ||
+        a.updatedAt.localeCompare(b.updatedAt),
+    );
+  }
+  send(res, views.staffList(req.user, subs, { status, formId, who, q }));
 });
 
-app.get('/staff/:ref', auth.requireStaff, (req, res) => {
+function staffTicket(req, res) {
   const sub = store.byRef(req.params.ref);
   const form = sub && byId(sub.formId);
-  if (!sub || !canSeeForm(req.user, form)) return showMessage(res, req.user, 'Not found', 'No request with that code.', 404);
-  send(res, views.staffDetail(req.user, sub, form, { info: req.query.done ? 'Saved.' : '' }));
+  if (!sub || !canSeeForm(req.user, form)) {
+    showMessage(res, req.user, 'Not found', 'No ticket with that code.', 404);
+    return [null, null];
+  }
+  return [sub, form];
+}
+
+app.get('/staff/:ref', auth.requireStaff, (req, res) => {
+  const [sub, form] = staffTicket(req, res);
+  if (sub) send(res, views.staffDetail(req.user, sub, form));
 });
 
 const DM_TEXT = {
-  approved: (form, sub) => `✅ Your **${form.title}** request (${sub.ref}) on Furries After Dark was approved!`,
-  denied: (form, sub) => `Your **${form.title}** request (${sub.ref}) on Furries After Dark was not approved.`,
-  needs_info: (form, sub) => `Staff need a bit more info for your **${form.title}** request (${sub.ref}) on Furries After Dark.`,
+  approved: (form, sub) => `✅ Your **${form.title}** ticket (${sub.ref}) on Furries After Dark was approved!`,
+  denied: (form, sub) => `Your **${form.title}** ticket (${sub.ref}) on Furries After Dark was not approved.`,
+  reply: (form, sub) => `💬 Staff replied on your **${form.title}** ticket (${sub.ref}) on Furries After Dark.`,
+  closed: (form, sub) => `Your **${form.title}** ticket (${sub.ref}) on Furries After Dark was closed.`,
+};
+const LABEL = {
+  approved: 'approved',
+  denied: 'denied',
+  reply: 'replied',
+  closed: 'closed',
+  reopened: 'reopened',
+  note: 'note',
+  claim: 'claimed',
+  unclaim: 'unclaimed',
 };
 
 app.post('/staff/:ref/action', auth.requireStaff, async (req, res, next) => {
   try {
-    const sub = store.byRef(req.params.ref);
-    const form = sub && byId(sub.formId);
-    if (!sub || !canSeeForm(req.user, form)) return showMessage(res, req.user, 'Not found', 'No request with that code.', 404);
+    const [sub, form] = staffTicket(req, res);
+    if (!sub) return;
     if (!auth.checkCsrf(req, req.body._csrf)) return showMessage(res, req.user, 'Please try again', 'Reload the page and try again.', 400);
     const action = String(req.body.action || '');
     const note = String(req.body.note || '').trim().slice(0, 2000);
-    if (!['approved', 'denied', 'needs_info', 'note', 'closed', 'reopened'].includes(action)) return res.redirect(303, `/staff/${sub.ref}`);
-    if (['needs_info', 'denied', 'note'].includes(action) && !note) {
-      return send(res, views.staffDetail(req.user, sub, form, { error: 'Write a message first: the member (or staff, for a note) needs to know why.' }), 422);
+    if (!LABEL[action]) return res.redirect(303, `/staff/${sub.ref}`);
+    if (['reply', 'denied', 'note'].includes(action) && !note) {
+      return send(res, views.staffDetail(req.user, sub, form, { error: 'Write a message first.', draft: note }), 422);
+    }
+
+    const results = [];
+    if (action === 'claim' || action === 'unclaim') {
+      sub.claimedBy = action === 'claim' ? req.user.id : null;
+      sub.claimedByName = action === 'claim' ? req.user.name : null;
+      addEvent(sub, req.user, action, { internal: true });
+      await store.update(sub);
+      return send(res, views.staffDetail(req.user, sub, form, { info: action === 'claim' ? 'Claimed: it shows as yours in the queue.' : 'Unclaimed.' }));
     }
 
     const internal = action === 'note';
-    sub.history.push({ at: new Date().toISOString(), by: req.user.id, byName: req.user.name, action, note, internal });
+    addEvent(sub, req.user, action, { note, internal });
     if (!internal) {
-      sub.status = action === 'reopened' ? 'pending' : action;
-      sub.lastAction = `${actionLabel(action)} by ${req.user.name}`;
+      sub.status = { reply: 'needs_info', reopened: 'pending' }[action] || action;
+      sub.lastAction = `${LABEL[action]} by ${req.user.name}`;
+      if (!sub.claimedBy) {
+        sub.claimedBy = req.user.id;
+        sub.claimedByName = req.user.name;
+      }
     }
+    purgeSensitive(sub, form);
     await store.update(sub);
 
-    const link = `${baseUrl(req)}/staff/${sub.ref}`;
-    const results = [];
-    if (action === 'approved' && form.approveRole === 'artist' && config.discord.artistRoleId) {
-      const ok = await tryDiscord('giving the artist role', () => discord.addRole(sub.userId, config.discord.artistRoleId, `${sub.ref} approved by ${req.user.username}`));
+    const base = baseUrl(req);
+    const roleId = action === 'approved' && form.approveRole && ROLE_FOR[form.approveRole]();
+    if (roleId) {
+      const ok = await tryDiscord('giving the role', () => discord.addRole(sub.userId, roleId, `${sub.ref} approved by ${req.user.username}`));
       results.push(ok ? 'Role given.' : 'Could not give the role automatically: give it in Discord.');
+    } else if (action === 'approved' && form.approveRole) {
+      results.push('Give the role in Discord (automatic roles need the bot token and role ID).');
     }
     if (DM_TEXT[action]) {
-      const text = `${DM_TEXT[action](form, sub)}${note ? `\n\n> ${note.replace(/\n/g, '\n> ')}` : ''}${
-        action === 'needs_info' ? `\n\nAdd it here: ${baseUrl(req)}/me/${sub.ref}` : ''
-      }`;
-      const dm = await tryDiscord('sending the DM', () => discord.dmUser(sub.userId, text));
-      if (discord.botEnabled() && config.discord.dmOnUpdate) results.push(dm ? 'Member was DMed.' : 'Could not DM the member (DMs closed?). Tell them in their ticket.');
+      const dm = await notifyMember(sub, form, `${DM_TEXT[action](form, sub)}${note && action !== 'reply' ? `\n\n> ${note.replace(/\n/g, '\n> ')}` : ''}`, `${base}/me/${sub.ref}`);
+      if (dm === false) results.push('Could not DM the member (DMs closed?). They will see it when they open the site.');
+      if (dm) results.push('Member was DMed.');
     }
-    if (!internal) {
-      await tryDiscord('updating the staff message', () => discord.updateSubmissionMessage(sub, form, link));
-      await tryDiscord('posting the status note', () =>
-        discord.postNote(form, `**${sub.ref}** (${sub.name}, ${form.title}): ${actionLabel(action)} by **${req.user.name}**${note ? `: ${note}` : ''}`),
-      );
-    }
+    if (!internal) await tryDiscord('updating the staff message', () => discord.updateSubmissionMessage(sub, form, `${base}/staff/${sub.ref}`));
+    if (form.sensitive && sub.filesPurged) results.push('ID pictures deleted.');
     send(res, views.staffDetail(req.user, sub, form, { info: ['Saved.', ...results].join(' ') }));
   } catch (err) {
     next(err);
   }
 });
 
-function actionLabel(action) {
-  return { approved: 'approved', denied: 'denied', needs_info: 'more info requested', closed: 'closed', reopened: 'reopened', note: 'note' }[action];
-}
+// Claude writes a reply for staff to edit. Returns JSON for the page's script.
+app.post('/staff/:ref/ai-draft', auth.requireStaff, async (req, res) => {
+  const sub = store.byRef(req.params.ref);
+  const form = sub && byId(sub.formId);
+  if (!sub || !canSeeForm(req.user, form)) return res.status(404).json({ error: 'Not found' });
+  if (!auth.checkCsrf(req, req.body._csrf)) return res.status(400).json({ error: 'Reload the page and try again.' });
+  if (!ai.allowedFor(form)) return res.status(400).json({ error: 'Claude is not used for this ticket type.' });
+  try {
+    const hint = String(req.body.hint || '').trim().slice(0, 1000);
+    const text = await ai.enqueue(() => ai.draftReply(sub, form, views.site(), filePath(sub.ref), hint));
+    res.json({ text });
+  } catch (err) {
+    console.warn(`[ai] draft for ${sub.ref}: ${err.message}`);
+    res.status(502).json({ error: 'Claude could not write a draft right now. Try again in a minute.' });
+  }
+});
+
+app.post('/staff/:ref/ai-check', auth.requireStaff, async (req, res) => {
+  const [sub] = staffTicket(req, res);
+  if (!sub) return;
+  if (!auth.checkCsrf(req, req.body._csrf)) return showMessage(res, req.user, 'Please try again', 'Reload the page and try again.', 400);
+  await runTriage(sub, baseUrl(req));
+  res.redirect(303, `/staff/${sub.ref}`);
+});
 
 // ---------- Errors ----------
 
@@ -276,16 +432,17 @@ app.use((req, res) => showMessage(res, req.user, 'Not found', "There's nothing a
 
 app.use((err, req, res, _next) => {
   console.error(`[error] ${req.method} ${req.originalUrl}: ${err.stack || err.message}`);
-  showMessage(res, req.user, 'Something went wrong', 'That did not work. Please try again in a minute, or tell staff in a ticket.', 500);
+  showMessage(res, req.user, 'Something went wrong', 'That did not work. Please try again in a minute.', 500);
 });
 
 // ---------- Start ----------
 
 function start() {
-  if (!config.loginEnabled) console.warn('[setup] DISCORD_CLIENT_ID / DISCORD_CLIENT_SECRET not set: the site works, but nobody can log in or send forms yet.');
-  if (!config.discord.staffWebhook) console.warn('[setup] STAFF_WEBHOOK_URL not set: forms are saved on the site but not posted to Discord.');
+  if (!config.loginEnabled) console.warn('[setup] DISCORD_CLIENT_ID / DISCORD_CLIENT_SECRET not set: the site works, but nobody can log in or open tickets yet.');
+  if (!config.discord.staffWebhook) console.warn('[setup] STAFF_WEBHOOK_URL not set: new tickets are not announced in Discord (they are still on the site).');
   if (!config.discord.guildId) console.warn('[setup] DISCORD_GUILD_ID not set: staff can only be set with STAFF_USER_IDS, and membership is not checked.');
-  if (!config.discord.leadershipWebhook) console.warn('[setup] LEADERSHIP_WEBHOOK_URL not set: leadership requests are only visible on the website.');
+  if (!config.discord.botToken) console.warn('[setup] DISCORD_BOT_TOKEN not set: members are not DMed when staff reply, and roles are not given automatically.');
+  console.log(ai.enabled() ? `[ai] Claude is on (${config.ai.model}). Auto-ask: ${config.ai.autoAskMissing}, auto-answer: ${config.ai.autoAnswer}.` : '[ai] Claude is off (no ANTHROPIC_API_KEY).');
 
   store.purgeOldUploads();
   setInterval(store.purgeOldUploads, 6 * 3600_000).unref();
@@ -305,4 +462,4 @@ function start() {
 
 if (require.main === module) start();
 
-module.exports = { app };
+module.exports = { app, runTriage };

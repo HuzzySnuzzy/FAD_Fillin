@@ -7,7 +7,7 @@
     "exported_at": "2026-12-18T00:00:00+00:00",
     "name": "FAD Website",
     "author": "fad@example.com",
-    "description": "Furries After Dark website with fill-in forms for Discord tickets (verified artist, join requests, support, Minecraft, leadership). Updates itself from git.",
+    "description": "Furries After Dark website with its own ticket system (verified artist, join requests, age verification, support, Minecraft, leadership), Claude pre-checks, and automatic updates from git.",
     "features": null,
     "docker_images": {
         "Node.js 22": "ghcr.io/parkervcp/yolks:nodejs_22"
@@ -199,6 +199,16 @@
             "field_type": "text"
         },
         {
+            "name": "18+ Verified role ID",
+            "description": "Optional. Given automatically when an age verification ticket is approved (needs the bot token).",
+            "env_variable": "AGE_ROLE_ID",
+            "default_value": "",
+            "user_viewable": true,
+            "user_editable": false,
+            "rules": "nullable|string|max:25",
+            "field_type": "text"
+        },
+        {
             "name": "DM members on updates",
             "description": "With a bot token: DM members when staff approve, deny or ask for more info.",
             "env_variable": "DM_ON_UPDATE",
@@ -242,6 +252,56 @@
             "name": "Behind a reverse proxy",
             "description": "Set to true when Nginx, Caddy or Cloudflare sits in front of the site.",
             "env_variable": "TRUST_PROXY",
+            "default_value": "false",
+            "user_viewable": true,
+            "user_editable": false,
+            "rules": "required|string|in:true,false",
+            "field_type": "text"
+        },
+        {
+            "name": "Anthropic API key",
+            "description": "Optional. Turns on Claude: it pre-checks every ticket (except age verification) and drafts replies for staff. From console.anthropic.com -> API keys.",
+            "env_variable": "ANTHROPIC_API_KEY",
+            "default_value": "",
+            "user_viewable": false,
+            "user_editable": false,
+            "rules": "nullable|string|max:200",
+            "field_type": "text"
+        },
+        {
+            "name": "Claude model",
+            "description": "Which Claude model to use.",
+            "env_variable": "CLAUDE_MODEL",
+            "default_value": "claude-opus-5-5",
+            "user_viewable": true,
+            "user_editable": false,
+            "rules": "required|string|max:64",
+            "field_type": "text"
+        },
+        {
+            "name": "Claude asks for missing info",
+            "description": "When Claude is sure something required is missing (e.g. no layers panel), it asks the member right away, before staff look. Max twice per ticket.",
+            "env_variable": "AI_AUTO_ASK_MISSING",
+            "default_value": "false",
+            "user_viewable": true,
+            "user_editable": false,
+            "rules": "required|string|in:true,false",
+            "field_type": "text"
+        },
+        {
+            "name": "Claude answers support questions",
+            "description": "For support tickets the FAQ/rules answer, Claude posts a first answer. The ticket stays open for staff.",
+            "env_variable": "AI_AUTO_ANSWER",
+            "default_value": "false",
+            "user_viewable": true,
+            "user_editable": false,
+            "rules": "required|string|in:true,false",
+            "field_type": "text"
+        },
+        {
+            "name": "Claude on leadership tickets",
+            "description": "Let Claude pre-check leadership tickets too.",
+            "env_variable": "AI_LEADERSHIP",
             "default_value": "false",
             "user_viewable": true,
             "user_editable": false,

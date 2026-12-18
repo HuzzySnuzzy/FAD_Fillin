@@ -78,15 +78,22 @@ function avatarUrl(user, size = 64) {
 // ---- Webhook posts to the staff / leadership channel ----
 
 const COLORS = { pending: 0xf6c90e, needs_info: 0x2ee6e6, approved: 0x3ad06b, denied: 0xe23d5b, closed: 0x777777 };
-const STATUS_TEXT = { pending: 'Waiting for review', needs_info: 'Waiting for more info', approved: 'Approved', denied: 'Denied', closed: 'Closed' };
+const STATUS_TEXT = { pending: 'Waiting for staff', needs_info: 'Waiting for member', approved: 'Approved', denied: 'Denied', closed: 'Closed' };
 
 function webhookFor(form) {
   return form.leadership ? config.discord.leadershipWebhook || '' : config.discord.staffWebhook;
 }
 
+const REC_TEXT = {
+  looks_complete: '✅ looks complete',
+  ask_for_info: '❓ something is missing',
+  needs_staff_judgment: '🤔 needs staff judgment',
+  likely_deny: '⛔ likely deny',
+};
+
 function embedFor(sub, form, link) {
   const fields = [];
-  for (const field of form.fields) {
+  for (const field of form.sensitive ? [] : form.fields) {
     if (field.type === 'file') {
       const n = sub.files.filter((f) => f.field === field.name).length;
       if (n) fields.push({ name: field.label.slice(0, 256), value: `${n} picture${n === 1 ? '' : 's'} (see below / on the site)`, inline: false });
@@ -102,10 +109,19 @@ function embedFor(sub, form, link) {
     url: link,
     color: COLORS[sub.status] ?? COLORS.pending,
     author: { name: `${sub.name} (@${sub.username})`, icon_url: avatarUrl({ id: sub.userId, avatar: sub.avatar }) },
-    description: `<@${sub.userId}> · ID \`${sub.userId}\`\n**Status:** ${STATUS_TEXT[sub.status]}${sub.lastAction ? ` · ${sub.lastAction}` : ''}\n[Open on the website](${link})`,
-    fields: fields.slice(0, 24),
+    description: `<@${sub.userId}> · ID \`${sub.userId}\`\n**Status:** ${STATUS_TEXT[sub.status]}${sub.lastAction ? ` · ${sub.lastAction}` : ''}${
+      sub.claimedByName ? `\n**Claimed by:** ${sub.claimedByName}` : ''
+    }${form.sensitive ? '\n🔒 Private ticket: answers and pictures are only on the website.' : ''}\n[Open the ticket](${link})`,
+    fields: [...aiFields(sub), ...fields].slice(0, 25),
     timestamp: sub.createdAt,
   };
+}
+
+function aiFields(sub) {
+  const r = sub.ai && sub.ai.result;
+  if (!r) return [];
+  const extra = r.missing.length ? `\nMissing: ${r.missing.join('; ')}` : '';
+  return [{ name: `🤖 Claude: ${REC_TEXT[r.recommendation]} · ${r.priority} priority`, value: `${r.summary}${extra}`.slice(0, 1024) || '-', inline: false }];
 }
 
 // Posts a new submission, with its pictures attached when they fit in one message.
@@ -116,7 +132,7 @@ async function postSubmission(sub, form, link, absoluteFilePath) {
   const form_ = new FormData();
   const attachments = [];
   let total = 0;
-  for (const f of sub.files.slice(0, 10)) {
+  for (const f of form.sensitive ? [] : sub.files.slice(0, 10)) {
     total += f.size;
     if (total > 9 * 1024 * 1024) break;
     const buf = await fs.promises.readFile(absoluteFilePath(f));
@@ -143,7 +159,7 @@ async function updateSubmissionMessage(sub, form, link) {
   const url = webhookFor(form);
   if (!url || !sub.webhookMessageId) return;
   const embed = embedFor(sub, form, link);
-  if (sub.files.length && !sub.filesPurged) embed.image = { url: `attachment://${sub.files[0].stored}` };
+  if (sub.files.length && !sub.filesPurged && !form.sensitive) embed.image = { url: `attachment://${sub.files[0].stored}` };
   await call(`${url}/messages/${sub.webhookMessageId}`, { method: 'PATCH', body: { embeds: [embed], allowed_mentions: { parse: [] } } });
 }
 

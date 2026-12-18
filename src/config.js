@@ -77,7 +77,18 @@ const config = {
     staffWebhook: env('STAFF_WEBHOOK_URL'),
     leadershipWebhook: env('LEADERSHIP_WEBHOOK_URL'),
     artistRoleId: env('ARTIST_ROLE_ID'),
+    ageRoleId: env('AGE_ROLE_ID'),
     dmOnUpdate: bool('DM_ON_UPDATE', true),
+  },
+
+  ai: {
+    apiKey: env('ANTHROPIC_API_KEY'),
+    enabled: Boolean(env('ANTHROPIC_API_KEY')) && bool('AI_ENABLED', true),
+    model: env('CLAUDE_MODEL', 'claude-opus-5-5'),
+    fallbacks: bool('AI_FALLBACKS', true),
+    autoAskMissing: bool('AI_AUTO_ASK_MISSING', false),
+    autoAnswer: bool('AI_AUTO_ANSWER', false),
+    leadership: bool('AI_LEADERSHIP', false),
   },
 
   maxUploadMb: int('MAX_UPLOAD_MB', 8),

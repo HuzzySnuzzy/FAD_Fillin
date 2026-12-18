@@ -5,7 +5,7 @@ const { byId, validate } = require('../src/forms');
 
 const img = (n) => Array.from({ length: n }, () => ({}));
 
-test('artist form asks for everything staff need', () => {
+test('artist ticket asks for everything staff need', () => {
   const form = byId('artist');
   const { errors } = validate(form, { platform: 'X / Twitter', profileUrl: 'x.com/me', ownArt: 'on' }, { artwork: img(1) });
   assert.ok(errors.profileShot, 'needs a logged-in profile screenshot');

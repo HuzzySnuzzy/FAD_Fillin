@@ -17,6 +17,13 @@ const forms = [
       'Staff need two things: proof that the social account is yours, and proof that the art is yours (a work file with its layers showing). Send it all here at once and a staff member can verify you in one go.',
     audience: 'member',
     approveRole: 'artist',
+    aiChecklist: [
+      'The profile link goes to an account where art is posted or advertised (a quiet or new account is fine).',
+      'The profile screenshot shows that account while logged in (edit-profile button, settings or similar), and the username matches the link.',
+      'At least 2 different finished pieces of art.',
+      'A screenshot of a piece open in a drawing program with the layers panel visible and several layers. A progress shot without a layers panel does not count.',
+      'The art in the layers screenshot matches the style of the finished pieces (no sign of reposted or AI-generated art).',
+    ],
     fields: [
       {
         name: 'platform',
@@ -87,6 +94,12 @@ const forms = [
     intro:
       'When a join request needs a closer look, staff usually follow up with the same questions. Answer them here and a staff member can look at everything at once.',
     audience: 'anyone',
+    aiChecklist: [
+      'Says where they found the server; if a friend invited them, gives that friend\'s username.',
+      'Age is 18 or older and nothing in the answers contradicts it.',
+      'The "about yourself" answer is a genuine, personal answer rather than filler.',
+      'Agrees to the rules.',
+    ],
     fields: [
       {
         name: 'foundVia',
@@ -150,9 +163,36 @@ const forms = [
     id: 'age',
     title: 'Age verification',
     color: 'yellow',
-    blurb: 'Get the 18+ Verified role. Done privately with staff in a ticket.',
-    audience: 'anyone',
-    guide: true,
+    blurb: 'Get the 18+ Verified role. Private: only staff see it, and the pictures are deleted as soon as staff decide.',
+    intro:
+      'Only staff can see this ticket. Your pictures are never posted to Discord or shown to any AI, and they are deleted from the website as soon as staff approve or deny it.',
+    audience: 'member',
+    sensitive: true,
+    approveRole: 'age',
+    fields: [
+      {
+        name: 'idPhoto',
+        label: 'Photo of an ID showing only your date of birth and photo',
+        type: 'file',
+        required: true,
+        maxFiles: 2,
+        help: 'Cover everything else (name, address, ID number, barcode) with paper or by editing the picture. Staff only need your date of birth and face.',
+      },
+      {
+        name: 'selfie',
+        label: 'Selfie holding that ID next to a paper with your Discord username and today\'s date',
+        type: 'file',
+        required: true,
+        maxFiles: 2,
+        help: 'Handwritten is fine. This shows the ID is yours.',
+      },
+      {
+        name: 'consent',
+        label: 'I understand staff will look at these pictures to check my age, and that they are deleted once staff decide.',
+        type: 'checkbox',
+        required: true,
+      },
+    ],
   },
   {
     id: 'support',
@@ -161,6 +201,11 @@ const forms = [
     blurb: 'Questions, problems or concerns about the server.',
     intro: 'Tell staff what is going on. Screenshots and message links help a lot.',
     audience: 'member',
+    support: true,
+    aiChecklist: [
+      'Clear what the member needs or what happened.',
+      'For reports: who is involved, and evidence (message links or screenshots).',
+    ],
     fields: [
       {
         name: 'topic',
@@ -196,6 +241,12 @@ const forms = [
     blurb: 'Help with the FAD Minecraft server: whitelist, lost items, griefing, bugs.',
     intro: 'Add your Minecraft username and where it happened so staff can look it up right away.',
     audience: 'member',
+    support: true,
+    aiChecklist: [
+      'A valid Minecraft username and edition.',
+      'For lost items, griefing or bugs: coordinates, dimension and roughly when it happened.',
+      'Clear what happened and what the member wants staff to do.',
+    ],
     fields: [
       {
         name: 'mcName',
@@ -242,6 +293,7 @@ const forms = [
       'Only the leadership team can see what you send here, not regular staff. For general help or complaints about members, please use General support instead.',
     audience: 'member',
     leadership: true,
+    aiChecklist: ['Clear what the concern is and who is involved.'],
     fields: [
       { name: 'subject', label: 'Subject', type: 'text', required: true, max: 120 },
       {

@@ -20,27 +20,27 @@
   "faq": [
     {
       "q": "How do I join?",
-      "a": "Click **Join us on Discord** and fill in the join questions. Staff review every request. If your request is held or declined, you'll get a ticket: answer it quickly by filling in the [Join request form](/forms/entry)."
+      "a": "Click **Join us on Discord** and answer the join questions. Staff review every request. If your request is held or declined, open a [Join request ticket](/tickets/new/entry) here and answer the follow-up questions."
     },
     {
       "q": "Why are you 18+ only?",
       "a": "Furries After Dark has adult areas and adult conversations, so every member must be at least 18."
     },
     {
+      "q": "How do I open a ticket?",
+      "a": "Go to [Tickets](/tickets), log in with Discord and pick what you need. Each ticket type asks for everything staff need up front. You follow your ticket and chat with staff under [My tickets](/me)."
+    },
+    {
       "q": "How do I get the 18+ Verified role?",
-      "a": "See [Age verification](/forms/age). It's done privately with staff in a ticket."
+      "a": "Open an [Age verification ticket](/tickets/new/age). Only staff see it, and your pictures are deleted as soon as staff decide."
     },
     {
       "q": "How do I become a Verified Artist/Seller?",
-      "a": "Fill in the [Verified Artist form](/forms/artist). You'll need a link to your art account, a logged-in screenshot of it, at least 2 finished pieces, and a screenshot of a piece open in your drawing program with the layers visible."
+      "a": "Open a [Verified Artist ticket](/tickets/new/artist). You'll need a link to your art account, a logged-in screenshot of it, at least 2 finished pieces, and a screenshot of a piece open in your drawing program with the layers visible."
     },
     {
-      "q": "What are the forms on this site for?",
-      "a": "Instead of answering staff one question at a time in a ticket, you answer everything at once here. Staff get it all in one message and can sort you out much faster. You get a reference code (like FAD-7KQ2XM) to paste in your ticket."
-    },
-    {
-      "q": "Who can see what I send?",
-      "a": "The staff team, and for the leadership form only the leadership team. Pictures you upload are deleted from the website a while after your request is finished."
+      "q": "Who can see my ticket?",
+      "a": "The staff team, and for leadership tickets only the leadership team. See the [privacy page](/privacy) for details."
     }
   ],
   "rulesIntro": "These rules are a starting point: staff, replace them with the real server rules in data/site.json.",
@@ -89,15 +89,6 @@
       "button": "Donate"
     }
   ],
-  "ageGuide": {
-    "intro": "Verifying your age gives you the 18+ Verified role and its perks. For your privacy this is never done on the website: you show your ID only to staff, in a private ticket on Discord.",
-    "steps": [
-      "Open the ticket menu in the server and click **Open age verify ticket**.",
-      "Follow the instructions staff give you in that ticket. They'll tell you exactly what they need to see.",
-      "Only share ID in your private ticket. Never post it in a public channel or send it to anyone in DMs, even if they say they're staff.",
-      "Once staff have checked it you get the role."
-    ]
-  },
   "footerLinks": [
     {
       "label": "Privacy Policy",

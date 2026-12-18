@@ -119,6 +119,83 @@
     });
   });
 
+  // Confirm buttons ("Close my ticket?")
+  document.querySelectorAll('[data-confirm]').forEach((btn) => {
+    btn.addEventListener('click', (e) => {
+      if (!confirm(btn.dataset.confirm)) e.preventDefault();
+    });
+  });
+
+  // Staff: put Claude's suggested reply in the message box
+  const note = document.getElementById('f-note');
+  document.querySelectorAll('[data-use-reply]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      note.value = btn.dataset.useReply;
+      note.focus();
+      note.scrollIntoView({ block: 'center' });
+    });
+  });
+
+  // Staff: ask Claude for a draft
+  document.querySelectorAll('[data-ai-draft]').forEach((btn) => {
+    btn.addEventListener('click', async () => {
+      const form = btn.closest('form');
+      const hint = document.getElementById('f-hint');
+      const label = btn.textContent;
+      btn.disabled = true;
+      btn.textContent = 'Claude is writing…';
+      try {
+        const res = await fetch(btn.dataset.aiDraft, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+          body: new URLSearchParams({ _csrf: form.querySelector('[name=_csrf]').value, hint: hint ? hint.value : '' }),
+        });
+        const data = await res.json();
+        if (data.text) {
+          note.value = data.text;
+          note.focus();
+        } else alert(data.error || 'Claude could not write a draft.');
+      } catch {
+        alert('Claude could not write a draft right now.');
+      } finally {
+        btn.disabled = false;
+        btn.textContent = label;
+      }
+    });
+  });
+
+  // Ticket pages: show new messages without a manual reload.
+  const threadEl = document.querySelector('[data-poll]');
+  if (threadEl) {
+    let stamp = null;
+    const busy = () =>
+      [...document.querySelectorAll('textarea, input[type=text]')].some((el) => el.value.trim()) ||
+      [...document.querySelectorAll('input[type=file]')].some((el) => el.files && el.files.length);
+    const check = async () => {
+      if (document.hidden) return;
+      try {
+        const res = await fetch(threadEl.dataset.poll, { cache: 'no-store' });
+        if (!res.ok) return;
+        const { stamp: now } = await res.json();
+        if (stamp && now !== stamp) {
+          if (!busy()) location.reload();
+          else if (!document.querySelector('.new-banner')) {
+            const b = document.createElement('button');
+            b.className = 'new-banner btn btn-primary btn-sm';
+            b.textContent = 'New activity: reload';
+            b.addEventListener('click', () => location.reload());
+            document.body.append(b);
+          }
+        }
+        stamp = now;
+      } catch {
+        // offline for a moment; try again next time
+      }
+    };
+    check();
+    setInterval(check, 15000);
+  }
+
   // "Uploading…" and no double submits
   document.querySelectorAll('form.fill').forEach((form) => {
     form.addEventListener('submit', (e) => {
