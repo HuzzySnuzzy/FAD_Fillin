@@ -31,7 +31,7 @@ function brandFile(names, fallback) {
   }
   return fallback;
 }
-const logoSrc = () => brandFile(['emblem.png', 'emblem.webp', 'emblem.svg', 'logo.png', 'logo.webp', 'logo.svg'], '/img/emblem.png');
+const logoSrc = () => brandFile(['emblem.png', 'emblem.webp', 'emblem.svg'], '/img/emblem.png');
 const tagSrc = () => brandFile(['tag.png', 'tag.webp', 'tag.svg'], '/img/tag.png');
 
 const fmtDate = (iso) => new Date(iso).toLocaleString('en-GB', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'UTC' }) + ' UTC';
