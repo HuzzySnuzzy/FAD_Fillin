@@ -79,6 +79,9 @@ test('Claude chats with the member until staff take over, only when certain', as
     await idle();
     page = await (await get(`/me/${ref}`, member)).text();
     assert.doesNotMatch(page, /Maybe staff can unban you/);
+    const staffPage = await (await get(`/staff/${ref}`, owner)).text();
+    assert.match(staffPage, /held it back/);
+    assert.match(staffPage, /Maybe staff can unban you/); // staff can still use it
 
     // Staff claim the ticket: Claude stops talking, even if it would be sure.
     respondAnswer = { action: 'reply', certainty: 'certain', message: 'SHOULD NOT APPEAR', asks_member: false, reason: '' };

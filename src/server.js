@@ -100,7 +100,7 @@ function runTriage(sub, base) {
 
       if (mode && !staffActed && memberSpokeLast && isOpen(sub) && claudeReplies < (mode === 'chat' ? 6 : 2)) {
         const out = await ai.respond(sub, form, views.site(), filePath(sub.ref), mode);
-        sub.ai.lastRespond = { at: new Date().toISOString(), mode, replied: Boolean(out.reply), reason: out.reason };
+        sub.ai.lastRespond = { at: new Date().toISOString(), mode, replied: Boolean(out.reply), heldBack: out.heldBack, reason: out.reason };
         if (out.reply) {
           addEvent(sub, claudeUser(), 'claude_reply', { role: 'claude', note: out.reply });
           if (out.asksMember) {

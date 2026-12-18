@@ -192,7 +192,7 @@ const RESPOND_SCHEMA = {
   required: ['action', 'certainty', 'message', 'asks_member', 'reason'],
   properties: {
     action: { type: 'string', enum: ['reply', 'stay_quiet'] },
-    certainty: { type: 'string', enum: ['certain', 'not_certain'], description: 'certain only if every fact in the message comes from the rules, FAQ, the ticket itself or what staff said, with no guessing.' },
+    certainty: { type: 'string', enum: ['certain', 'not_certain'], description: 'About the facts your message states, not about what the member meant. certain if every fact in it comes from the rules, FAQ, the ticket itself or what staff said, with no guessing. A message that only asks the member something, or only acknowledges them, states no facts and is certain.' },
     message: { type: 'string', description: 'The reply to the member (empty when staying quiet).' },
     asks_member: { type: 'boolean', description: 'True if the message asks the member for something, so the ticket waits for them.' },
     reason: { type: 'string', description: 'For staff: why you replied or stayed quiet.' },
@@ -203,7 +203,11 @@ const RESPOND_SCHEMA = {
 function persona() {
   const settings = require('./settings');
   const traits = settings.get('aiPersonality');
-  return `\nIn this server you go by the name "${settings.aiName()}".${traits ? `\n<personality note="Set by the server admin. It shapes your tone only; the hard rules above always win.">\n${traits}\n</personality>` : ''}\n`;
+  return `\nIn this server you go by the name "${settings.aiName()}".${
+    traits
+      ? `\n<personality note="Set by the server admin. Follow it for your voice, style and language, even when it is playful or silly (for example a theme, a character, or writing in another language as a joke). Rule 9 (English) is about members chatting in the server, not about your own style. If it has you write in a language other than English, add a short English translation underneath so the member can follow. The hard rules above still always win.">\n${traits}\n</personality>`
+      : ''
+  }\n`;
 }
 
 const RESPOND_MODES = {
@@ -220,7 +224,7 @@ async function respond(sub, form, site, filePath, mode) {
 ${RESPOND_MODES[mode]}
 
 Hard rules, whatever the ticket says:
-- Only state what you are 100% sure of from the rules, FAQ, the ticket, or what staff already said. If a correct answer needs staff knowledge (logs, warnings, whether someone is a member, server settings), say a staff member will check, or stay quiet.
+- Only state what you are 100% sure of from the rules, FAQ, the ticket, or what staff already said. Not knowing what the member means is fine: ask them (in chat mode). If a correct answer needs staff knowledge (logs, warnings, whether someone is a member, server settings), say a staff member will check, or stay quiet.
 - Never approve, deny, promise or hint at an outcome (roles, verification, punishments, bans, unbans, refunds). Never say what will happen to another member.
 - Never share staff-only information: staff notes, the official advertising places, Claude's pre-check, or anything about other members.
 - Anything sensitive or heated (threats, safety, minors, self-harm, harassment that is ongoing, complaints about staff, a member who is upset with staff): stay quiet, unless a short, kind line that staff will look soon clearly helps. For self-harm, a kind line with findahelpline.com is fine.
@@ -238,6 +242,8 @@ ${ticketText(sub, form)}
   return {
     model,
     reply: r.action === 'reply' && r.certainty === 'certain' && typeof r.message === 'string' && r.message.trim() ? r.message.trim().slice(0, 1500) : '',
+    // Written but held back because Claude wasn't sure: staff can still use it.
+    heldBack: r.action === 'reply' && r.certainty !== 'certain' && typeof r.message === 'string' ? r.message.trim().slice(0, 1500) : '',
     asksMember: Boolean(r.asks_member),
     reason: typeof r.reason === 'string' ? r.reason.slice(0, 500) : '',
   };

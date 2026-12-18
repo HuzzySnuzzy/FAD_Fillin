@@ -605,7 +605,15 @@ ${r.missing.length ? `<p><strong>Missing:</strong> ${r.missing.map(esc).join('; 
 ${r.flags.length ? `<div class="flags"><strong>Double-check:</strong><ul>${r.flags.map((f) => `<li>${esc(f)}</li>`).join('')}</ul></div>` : ''}
 ${r.reason ? `<p class="muted small">${esc(r.reason)}</p>` : ''}
 ${r.suggested_reply ? `<details><summary>Suggested reply</summary><p class="pre">${esc(r.suggested_reply)}</p><button type="button" class="btn btn-ghost btn-sm" data-use-reply="${esc(r.suggested_reply)}">Use this reply</button></details>` : ''}
-${sub.ai.lastRespond ? `<p class="small"><strong>🤖 ${esc(require('./settings').aiName())} ${sub.ai.lastRespond.replied ? 'replied to the member' : 'stayed quiet'}:</strong> <span class="muted">${esc(sub.ai.lastRespond.reason)}</span></p>` : ''}
+${(() => {
+    const lr = sub.ai.lastRespond;
+    if (!lr) return '';
+    const name = esc(require('./settings').aiName());
+    const what = lr.replied ? 'replied to the member' : lr.heldBack ? 'wrote a reply but held it back (not sure enough)' : 'stayed quiet';
+    return `<p class="small"><strong>🤖 ${name} ${what}:</strong> <span class="muted">${esc(lr.reason)}</span></p>${
+      lr.heldBack && !lr.replied ? `<details><summary>Held-back reply</summary><p class="pre">${esc(lr.heldBack)}</p><button type="button" class="btn btn-ghost btn-sm" data-use-reply="${esc(lr.heldBack)}">Use this reply</button></details>` : ''
+    }`;
+  })()}
 <p class="small muted">Checked ${esc(fmtDate(sub.ai.at))} by ${esc(sub.ai.model)}. Claude can be wrong: look at the pictures yourself before deciding.${sub.aiError ? ` Last re-check failed: ${esc(sub.aiError)}` : ''}</p></div>`;
 }
 
