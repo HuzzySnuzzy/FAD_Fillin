@@ -1,0 +1,136 @@
+// Small progressive enhancements. Every form also works without JavaScript.
+(function () {
+  'use strict';
+
+  // Mobile menu
+  const toggle = document.querySelector('.nav-toggle');
+  const nav = document.getElementById('nav');
+  if (toggle && nav) {
+    toggle.addEventListener('click', () => {
+      const open = nav.classList.toggle('open');
+      toggle.setAttribute('aria-expanded', String(open));
+    });
+  }
+
+  // Copy buttons
+  document.querySelectorAll('[data-copy]').forEach((btn) => {
+    btn.addEventListener('click', async () => {
+      const el = document.querySelector(btn.dataset.copy);
+      try {
+        await navigator.clipboard.writeText(el.textContent.trim());
+        btn.textContent = 'Copied!';
+        setTimeout(() => (btn.textContent = 'Copy'), 1600);
+      } catch {
+        const range = document.createRange();
+        range.selectNodeContents(el);
+        getSelection().removeAllRanges();
+        getSelection().addRange(range);
+      }
+    });
+  });
+
+  // Fields that only show for some answers ("Who invited you?" for "Invited by a friend")
+  const conditional = document.querySelectorAll('[data-show-field]');
+  function updateConditional() {
+    conditional.forEach((wrap) => {
+      const source = document.querySelector(`[name="${wrap.dataset.showField}"]`);
+      const show = source && JSON.parse(wrap.dataset.showIn).includes(source.value);
+      wrap.hidden = !show;
+      wrap.querySelectorAll('input, select, textarea').forEach((input) => {
+        input.disabled = !show;
+      });
+    });
+  }
+  if (conditional.length) {
+    document.querySelectorAll('select').forEach((s) => s.addEventListener('change', updateConditional));
+    updateConditional();
+  }
+
+  // Character counters on long answers
+  document.querySelectorAll('.counter').forEach((counter) => {
+    const area = document.getElementById(counter.dataset.for);
+    const min = Number(area.dataset.min || 0);
+    const update = () => {
+      const n = area.value.trim().length;
+      counter.textContent = min && n < min ? `${n} / at least ${min}` : `${n} / ${area.maxLength}`;
+      counter.classList.toggle('short', Boolean(min && n < min));
+    };
+    area.addEventListener('input', update);
+    update();
+  });
+
+  // Picture pickers: drag & drop, previews, and adding more pictures instead of replacing them.
+  const ALLOWED = ['image/png', 'image/jpeg', 'image/webp', 'image/gif'];
+  document.querySelectorAll('.drop').forEach((drop) => {
+    const input = drop.querySelector('input[type=file]');
+    const previews = drop.querySelector('.previews');
+    const max = Number(drop.dataset.max || 1);
+    const maxMb = Number(drop.closest('form').dataset.maxMb || 8);
+    let files = [];
+
+    function render() {
+      const dt = new DataTransfer();
+      files.forEach((f) => dt.items.add(f));
+      input.files = dt.files;
+      previews.replaceChildren(
+        ...files.map((f, i) => {
+          const fig = document.createElement('figure');
+          const img = document.createElement('img');
+          img.src = URL.createObjectURL(f);
+          img.alt = '';
+          const cap = document.createElement('figcaption');
+          const remove = document.createElement('button');
+          remove.type = 'button';
+          remove.className = 'btn btn-ghost btn-sm';
+          remove.textContent = 'Remove';
+          remove.setAttribute('aria-label', `Remove ${f.name}`);
+          remove.addEventListener('click', (e) => {
+            e.preventDefault();
+            files.splice(i, 1);
+            render();
+          });
+          cap.textContent = f.name;
+          fig.append(img, cap, remove);
+          return fig;
+        }),
+      );
+    }
+
+    function add(list) {
+      const problems = [];
+      for (const f of list) {
+        if (!ALLOWED.includes(f.type)) problems.push(`${f.name} is not a PNG, JPG, WebP or GIF.`);
+        else if (f.size > maxMb * 1024 * 1024) problems.push(`${f.name} is bigger than ${maxMb} MB.`);
+        else if (files.length >= max) problems.push(`Only ${max} picture${max === 1 ? '' : 's'} here.`);
+        else if (max === 1) files = [f];
+        else files.push(f);
+      }
+      render();
+      if (problems.length) alert([...new Set(problems)].join('\n'));
+    }
+
+    if (typeof DataTransfer === 'undefined') return; // very old browsers: plain file input
+    input.addEventListener('change', () => add([...input.files]));
+    ['dragenter', 'dragover'].forEach((t) => drop.addEventListener(t, () => drop.classList.add('over')));
+    ['dragleave', 'drop'].forEach((t) => drop.addEventListener(t, () => drop.classList.remove('over')));
+    drop.addEventListener('drop', (e) => {
+      e.preventDefault();
+      add([...e.dataTransfer.files]);
+    });
+  });
+
+  // "Uploading…" and no double submits
+  document.querySelectorAll('form.fill').forEach((form) => {
+    form.addEventListener('submit', (e) => {
+      if (form.dataset.sent) {
+        e.preventDefault();
+        return;
+      }
+      form.dataset.sent = '1';
+      const sending = form.querySelector('.sending');
+      if (sending) sending.hidden = false;
+      // Disable after the browser has read the clicked button's value.
+      setTimeout(() => form.querySelectorAll('button').forEach((b) => (b.disabled = true)), 0);
+    });
+  });
+})();

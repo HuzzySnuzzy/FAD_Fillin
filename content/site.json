@@ -1,0 +1,107 @@
+{
+  "_readme": "Edit this file to change the website's text. It is NOT overwritten by updates if you copy it to data/site.json and edit that copy instead (recommended on Pterodactyl). Use plain text; **bold** and [links](https://example.com) work.",
+  "name": "Furries After Dark",
+  "short": "FAD",
+  "tagline": "An 18+ furry community for night owls, artists, gamers and everyone in between.",
+  "highlights": [
+    {
+      "title": "Art & commissions",
+      "text": "Share your art, find artists, and post your price list once you're a Verified Artist."
+    },
+    {
+      "title": "Minecraft server",
+      "text": "Our own Minecraft server, with staff who actually answer."
+    },
+    {
+      "title": "Events & voice",
+      "text": "Game nights, movie nights and voice chats for every time zone."
+    }
+  ],
+  "faq": [
+    {
+      "q": "How do I join?",
+      "a": "Click **Join us on Discord** and fill in the join questions. Staff review every request. If your request is held or declined, you'll get a ticket: answer it quickly by filling in the [Join request form](/forms/entry)."
+    },
+    {
+      "q": "Why are you 18+ only?",
+      "a": "Furries After Dark has adult areas and adult conversations, so every member must be at least 18."
+    },
+    {
+      "q": "How do I get the 18+ Verified role?",
+      "a": "See [Age verification](/forms/age). It's done privately with staff in a ticket."
+    },
+    {
+      "q": "How do I become a Verified Artist/Seller?",
+      "a": "Fill in the [Verified Artist form](/forms/artist). You'll need a link to your art account, a logged-in screenshot of it, at least 2 finished pieces, and a screenshot of a piece open in your drawing program with the layers visible."
+    },
+    {
+      "q": "What are the forms on this site for?",
+      "a": "Instead of answering staff one question at a time in a ticket, you answer everything at once here. Staff get it all in one message and can sort you out much faster. You get a reference code (like FAD-7KQ2XM) to paste in your ticket."
+    },
+    {
+      "q": "Who can see what I send?",
+      "a": "The staff team, and for the leadership form only the leadership team. Pictures you upload are deleted from the website a while after your request is finished."
+    }
+  ],
+  "rulesIntro": "These rules are a starting point: staff, replace them with the real server rules in data/site.json.",
+  "rules": [
+    {
+      "title": "18+ only",
+      "text": "You must be 18 or older. Lying about your age gets you banned."
+    },
+    {
+      "title": "Be kind",
+      "text": "No harassment, hate speech, discrimination or targeted drama."
+    },
+    {
+      "title": "Consent matters",
+      "text": "Respect boundaries in chat, DMs and roleplay. No means no."
+    },
+    {
+      "title": "Keep it in the right channel",
+      "text": "Adult content only in the channels marked for it. Check channel topics."
+    },
+    {
+      "title": "Credit artists",
+      "text": "Never repost art without permission and credit. No AI art posted as your own."
+    },
+    {
+      "title": "No unsolicited DMs or advertising",
+      "text": "Ask before DMing people. Advertise only where allowed."
+    },
+    {
+      "title": "Listen to staff",
+      "text": "If you disagree with a decision, open a ticket instead of arguing in chat."
+    }
+  ],
+  "supportIntro": "Furries After Dark is run by volunteers. Server boosts and donations keep the Minecraft server, bots and website running.",
+  "support": [
+    {
+      "title": "Boost the server",
+      "text": "Boosting unlocks better voice quality, more emoji and bigger uploads for everyone.",
+      "url": "",
+      "button": ""
+    },
+    {
+      "title": "Donate",
+      "text": "Add your Ko-fi or Patreon link in data/site.json and a button appears here.",
+      "url": "",
+      "button": "Donate"
+    }
+  ],
+  "ageGuide": {
+    "intro": "Verifying your age gives you the 18+ Verified role and its perks. For your privacy this is never done on the website: you show your ID only to staff, in a private ticket on Discord.",
+    "steps": [
+      "Open the ticket menu in the server and click **Open age verify ticket**.",
+      "Follow the instructions staff give you in that ticket. They'll tell you exactly what they need to see.",
+      "Only share ID in your private ticket. Never post it in a public channel or send it to anyone in DMs, even if they say they're staff.",
+      "Once staff have checked it you get the role."
+    ]
+  },
+  "footerLinks": [
+    {
+      "label": "Privacy Policy",
+      "url": "/privacy"
+    }
+  ]
+}

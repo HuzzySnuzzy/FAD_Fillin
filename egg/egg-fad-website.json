@@ -1,0 +1,252 @@
+{
+    "_comment": "Pterodactyl egg for the Furries After Dark website. Import it under Admin -> Nests -> Import Egg.",
+    "meta": {
+        "version": "PTDL_v2",
+        "update_url": null
+    },
+    "exported_at": "2026-12-18T00:00:00+00:00",
+    "name": "FAD Website",
+    "author": "fad@example.com",
+    "description": "Furries After Dark website with fill-in forms for Discord tickets (verified artist, join requests, support, Minecraft, leadership). Updates itself from git.",
+    "features": null,
+    "docker_images": {
+        "Node.js 22": "ghcr.io/parkervcp/yolks:nodejs_22"
+    },
+    "file_denylist": [],
+    "startup": "bash scripts/start.sh",
+    "config": {
+        "files": "{}",
+        "startup": "{\"done\": \"FAD site listening on port\"}",
+        "logs": "{}",
+        "stop": "^C"
+    },
+    "scripts": {
+        "installation": {
+            "script": "#!/bin/bash\n# FAD site install script.\n# Pterodactyl runs this in a temporary container with the server's folder mounted at /mnt/server.\n# It only touches the site's own server folder. data/ and .env are kept on reinstall.\nset -euo pipefail\n\nREPO=\"${GIT_REPO:-https://github.com/HuzzySnuzzy/FAD_Fillin}\"\nBRANCH=\"${GIT_BRANCH:-main}\"\n\napt-get update -qq\napt-get install -y -qq git ca-certificates > /dev/null\n\ncd /mnt/server\ngit config --global --add safe.directory /mnt/server\n\nif [ -d .git ]; then\n  echo \"Updating the FAD site from ${REPO} (${BRANCH})\"\n  git remote set-url origin \"${REPO}\"\n  git fetch --depth 1 origin \"${BRANCH}\"\n  git reset --hard FETCH_HEAD\nelse\n  echo \"Downloading the FAD site from ${REPO} (${BRANCH})\"\n  rm -rf /tmp/fad\n  git clone --depth 1 --branch \"${BRANCH}\" \"${REPO}\" /tmp/fad\n  cp -a /tmp/fad/. /mnt/server/\nfi\n\nrm -f .fad-update-failed\nnpm ci --omit=dev --no-audit --no-fund\nmkdir -p data/branding\n\necho \"FAD site installed. Fill in the Startup variables, then start the server.\"\n",
+            "container": "node:22-bookworm-slim",
+            "entrypoint": "bash"
+        }
+    },
+    "variables": [
+        {
+            "name": "Git repository",
+            "description": "Where to download the site from.",
+            "env_variable": "GIT_REPO",
+            "default_value": "https://github.com/HuzzySnuzzy/FAD_Fillin",
+            "user_viewable": true,
+            "user_editable": false,
+            "rules": "required|string|max:255",
+            "field_type": "text"
+        },
+        {
+            "name": "Git branch",
+            "description": "Branch to install and follow for updates.",
+            "env_variable": "GIT_BRANCH",
+            "default_value": "main",
+            "user_viewable": true,
+            "user_editable": false,
+            "rules": "required|string|max:100",
+            "field_type": "text"
+        },
+        {
+            "name": "Automatic updates",
+            "description": "Install new versions from git automatically: on every start, and while running. A failed update rolls back.",
+            "env_variable": "AUTO_UPDATE",
+            "default_value": "true",
+            "user_viewable": true,
+            "user_editable": false,
+            "rules": "required|string|in:true,false",
+            "field_type": "text"
+        },
+        {
+            "name": "Update check interval",
+            "description": "How often (in minutes) the running site checks git for a new version.",
+            "env_variable": "UPDATE_CHECK_MINUTES",
+            "default_value": "30",
+            "user_viewable": true,
+            "user_editable": false,
+            "rules": "required|integer|min:1|max:10080",
+            "field_type": "text"
+        },
+        {
+            "name": "Public URL",
+            "description": "The address people open the site at, e.g. https://furriesafterdark.com. Needed for Discord login (the redirect is PUBLIC_URL/auth/callback).",
+            "env_variable": "PUBLIC_URL",
+            "default_value": "",
+            "user_viewable": true,
+            "user_editable": false,
+            "rules": "nullable|url|max:255",
+            "field_type": "text"
+        },
+        {
+            "name": "Discord invite link",
+            "description": "Where the Join us on Discord buttons go.",
+            "env_variable": "DISCORD_INVITE_URL",
+            "default_value": "https://discord.gg/furriesafterdark",
+            "user_viewable": true,
+            "user_editable": false,
+            "rules": "required|url|max:255",
+            "field_type": "text"
+        },
+        {
+            "name": "Discord server ID",
+            "description": "Right-click the server icon -> Copy Server ID (Developer Mode on). Used to read members' roles.",
+            "env_variable": "DISCORD_GUILD_ID",
+            "default_value": "",
+            "user_viewable": true,
+            "user_editable": false,
+            "rules": "nullable|string|max:25",
+            "field_type": "text"
+        },
+        {
+            "name": "Discord app client ID",
+            "description": "From discord.com/developers -> your app -> OAuth2.",
+            "env_variable": "DISCORD_CLIENT_ID",
+            "default_value": "",
+            "user_viewable": true,
+            "user_editable": false,
+            "rules": "nullable|string|max:25",
+            "field_type": "text"
+        },
+        {
+            "name": "Discord app client secret",
+            "description": "From discord.com/developers -> your app -> OAuth2 -> Reset Secret.",
+            "env_variable": "DISCORD_CLIENT_SECRET",
+            "default_value": "",
+            "user_viewable": false,
+            "user_editable": false,
+            "rules": "nullable|string|max:100",
+            "field_type": "text"
+        },
+        {
+            "name": "Staff role IDs",
+            "description": "Comma-separated role IDs whose members can review forms on the site.",
+            "env_variable": "STAFF_ROLE_IDS",
+            "default_value": "",
+            "user_viewable": true,
+            "user_editable": false,
+            "rules": "nullable|string|max:500",
+            "field_type": "text"
+        },
+        {
+            "name": "Leadership role IDs",
+            "description": "Comma-separated role IDs that can also read Leadership team requests.",
+            "env_variable": "LEADERSHIP_ROLE_IDS",
+            "default_value": "",
+            "user_viewable": true,
+            "user_editable": false,
+            "rules": "nullable|string|max:500",
+            "field_type": "text"
+        },
+        {
+            "name": "Extra staff user IDs",
+            "description": "Optional: comma-separated user IDs that are staff regardless of roles.",
+            "env_variable": "STAFF_USER_IDS",
+            "default_value": "",
+            "user_viewable": true,
+            "user_editable": false,
+            "rules": "nullable|string|max:500",
+            "field_type": "text"
+        },
+        {
+            "name": "Extra leadership user IDs",
+            "description": "Optional: comma-separated user IDs that are leadership regardless of roles.",
+            "env_variable": "LEADERSHIP_USER_IDS",
+            "default_value": "",
+            "user_viewable": true,
+            "user_editable": false,
+            "rules": "nullable|string|max:500",
+            "field_type": "text"
+        },
+        {
+            "name": "Staff webhook URL",
+            "description": "Webhook of a private staff channel. New forms are posted there with their pictures.",
+            "env_variable": "STAFF_WEBHOOK_URL",
+            "default_value": "",
+            "user_viewable": false,
+            "user_editable": false,
+            "rules": "nullable|url|max:255",
+            "field_type": "text"
+        },
+        {
+            "name": "Leadership webhook URL",
+            "description": "Webhook of a leadership-only channel, for Talk to the leadership team requests.",
+            "env_variable": "LEADERSHIP_WEBHOOK_URL",
+            "default_value": "",
+            "user_viewable": false,
+            "user_editable": false,
+            "rules": "nullable|url|max:255",
+            "field_type": "text"
+        },
+        {
+            "name": "Bot token (optional)",
+            "description": "Optional. Lets the site DM members when staff respond, and give the artist role on approve. The bot needs Manage Roles, and its role must be above the artist role.",
+            "env_variable": "DISCORD_BOT_TOKEN",
+            "default_value": "",
+            "user_viewable": false,
+            "user_editable": false,
+            "rules": "nullable|string|max:120",
+            "field_type": "text"
+        },
+        {
+            "name": "Verified Artist role ID",
+            "description": "Optional. Given automatically when a Verified Artist request is approved (needs the bot token).",
+            "env_variable": "ARTIST_ROLE_ID",
+            "default_value": "",
+            "user_viewable": true,
+            "user_editable": false,
+            "rules": "nullable|string|max:25",
+            "field_type": "text"
+        },
+        {
+            "name": "DM members on updates",
+            "description": "With a bot token: DM members when staff approve, deny or ask for more info.",
+            "env_variable": "DM_ON_UPDATE",
+            "default_value": "true",
+            "user_viewable": true,
+            "user_editable": false,
+            "rules": "required|string|in:true,false",
+            "field_type": "text"
+        },
+        {
+            "name": "Keep pictures for (days)",
+            "description": "Uploaded pictures are deleted this many days after a request is finished. 0 keeps them.",
+            "env_variable": "RETENTION_DAYS",
+            "default_value": "30",
+            "user_viewable": true,
+            "user_editable": false,
+            "rules": "required|integer|min:0|max:3650",
+            "field_type": "text"
+        },
+        {
+            "name": "Max picture size (MB)",
+            "description": "Largest picture a member can upload.",
+            "env_variable": "MAX_UPLOAD_MB",
+            "default_value": "8",
+            "user_viewable": true,
+            "user_editable": false,
+            "rules": "required|integer|min:1|max:25",
+            "field_type": "text"
+        },
+        {
+            "name": "Secure cookies",
+            "description": "Set to true when the site is served over HTTPS.",
+            "env_variable": "COOKIE_SECURE",
+            "default_value": "false",
+            "user_viewable": true,
+            "user_editable": false,
+            "rules": "required|string|in:true,false",
+            "field_type": "text"
+        },
+        {
+            "name": "Behind a reverse proxy",
+            "description": "Set to true when Nginx, Caddy or Cloudflare sits in front of the site.",
+            "env_variable": "TRUST_PROXY",
+            "default_value": "false",
+            "user_viewable": true,
+            "user_editable": false,
+            "rules": "required|string|in:true,false",
+            "field_type": "text"
+        }
+    ]
+}

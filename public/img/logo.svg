@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240" role="img" aria-label="Paw">
+  <!-- Placeholder paw. Put the real FAD logo in data/branding/logo.png and it is used instead. -->
+  <defs>
+    <linearGradient id="pad" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#2ee6e6"/>
+      <stop offset="0.5" stop-color="#ffe81a"/>
+      <stop offset="1" stop-color="#ff2bb0"/>
+    </linearGradient>
+  </defs>
+  <g stroke="#121016" stroke-width="8">
+    <ellipse cx="46" cy="100" rx="26" ry="36" transform="rotate(-24 46 100)" fill="#2ee6e6"/>
+    <ellipse cx="92" cy="50" rx="26" ry="38" transform="rotate(-8 92 50)" fill="#ff2bb0"/>
+    <ellipse cx="150" cy="50" rx="26" ry="38" transform="rotate(8 150 50)" fill="#ffe81a"/>
+    <ellipse cx="196" cy="100" rx="26" ry="36" transform="rotate(24 196 100)" fill="#2ee6e6"/>
+    <path d="M121 112c-30 0-70 38-70 76 0 26 22 38 40 32 12-4 20-10 30-10s18 6 30 10c18 6 40-6 40-32 0-38-40-76-70-76z" fill="url(#pad)"/>
+  </g>
+</svg>
