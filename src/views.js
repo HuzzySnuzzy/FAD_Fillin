@@ -83,7 +83,7 @@ function layout({ title, user, body, active = '', description }) {
 </head>
 <body>
 <header class="topbar">
-  <a class="brand" href="${user && user.staff ? '/staff' : '/'}" aria-label="${esc(s.name)} home"><img class="brand-emblem" src="${logoSrc()}" alt="" width="38" height="40"><img class="brand-tag" src="${tagSrc()}" alt="${esc(s.short || 'FAD')}" width="80" height="40"></a>
+  <a class="brand" href="${user && user.staff ? '/staff' : '/'}" aria-label="${esc(s.name)} home"><img class="brand-emblem" src="${logoSrc()}" alt="${esc(s.short || 'FAD')}" width="38" height="40"></a>
   <button class="nav-toggle" aria-expanded="false" aria-controls="nav">Menu</button>
   <nav id="nav">${navHtml}</nav>
   <div class="account">${userHtml}</div>
