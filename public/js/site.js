@@ -59,6 +59,19 @@
     update();
   });
 
+  // Copy a ready-made message
+  document.querySelectorAll('[data-copy-text]').forEach((btn) => {
+    btn.addEventListener('click', async () => {
+      try {
+        await navigator.clipboard.writeText(btn.dataset.copyText);
+        btn.textContent = 'Copied!';
+        setTimeout(() => (btn.textContent = 'Copy'), 1600);
+      } catch {
+        prompt('Copy this message:', btn.dataset.copyText);
+      }
+    });
+  });
+
   // Picture pickers: drag & drop, previews, and adding more pictures instead of replacing them.
   const ALLOWED = ['image/png', 'image/jpeg', 'image/webp', 'image/gif'];
   document.querySelectorAll('.drop').forEach((drop) => {
@@ -167,7 +180,7 @@
   // Ticket pages: show new messages without a manual reload.
   const threadEl = document.querySelector('[data-poll]');
   if (threadEl) {
-    let stamp = null;
+    let stamp = threadEl.dataset.stamp || null;
     const busy = () =>
       [...document.querySelectorAll('textarea, input[type=text]')].some((el) => el.value.trim()) ||
       [...document.querySelectorAll('input[type=file]')].some((el) => el.files && el.files.length);
@@ -193,7 +206,7 @@
       }
     };
     check();
-    setInterval(check, 15000);
+    setInterval(check, Number(threadEl.dataset.every || 15000));
   }
 
   // "Uploading…" and no double submits

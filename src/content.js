@@ -1,0 +1,48 @@
+'use strict';
+// The site's editable text (FAQ, rules, staff guidelines…). data/site.json, which
+// updates never touch, wins over the default content/site.json.
+
+const fs = require('node:fs');
+const path = require('node:path');
+const config = require('./config');
+
+let cache = { mtime: 0, file: '', data: null };
+function site() {
+  const custom = path.join(config.dataDir, 'site.json');
+  const file = fs.existsSync(custom) ? custom : path.join(config.root, 'content', 'site.json');
+  const mtime = fs.statSync(file).mtimeMs;
+  if (cache.file !== file || cache.mtime !== mtime) {
+    try {
+      cache = { file, mtime, data: JSON.parse(fs.readFileSync(file, 'utf8')) };
+    } catch (err) {
+      console.error(`[site] ${file} is not valid JSON (${err.message}); keeping the previous text.`);
+      if (!cache.data) cache.data = JSON.parse(fs.readFileSync(path.join(config.root, 'content', 'site.json'), 'utf8'));
+    }
+  }
+  return cache.data;
+}
+
+// Discord mentions like <@&123> or <#456> become the names set in site.json "mentions".
+function resolveMentions(text) {
+  const names = site().mentions || {};
+  return String(text ?? '').replace(/<(@&|#|@!?)(\d{15,21})>/g, (m, kind, id) => {
+    if (names[id]) return names[id];
+    return kind === '#' ? '#channel' : kind === '@&' ? '@role' : '@member';
+  });
+}
+
+// A rule item is a string, or { text, items } for a nested list.
+function itemsText(items, indent) {
+  return (items || [])
+    .map((it) => (typeof it === 'string' ? `${indent}- ${it}` : `${indent}- ${it.text}\n${itemsText(it.items, `${indent}  `)}`))
+    .join('\n');
+}
+
+// All rules as plain text, numbered as on the Rules page (for Claude).
+function rulesText() {
+  return resolveMentions(
+    (site().rules || []).map((r, i) => `## ${i + 1}. ${r.title}\n${r.text ? `${r.text}\n` : ''}${itemsText(r.items, '')}`).join('\n\n'),
+  );
+}
+
+module.exports = { site, resolveMentions, rulesText };

@@ -11,6 +11,7 @@ const discord = require('./discord');
 const uploads = require('./uploads');
 const ai = require('./ai');
 const staff = require('./staff');
+const guidance = require('./guidance');
 const { byId, validate } = require('./forms');
 const updater = require('./updater');
 
@@ -326,6 +327,124 @@ function staffTicket(req, res) {
   return [sub, form];
 }
 
+// ---------- Staff guidance (Claude, following FAD's rules) ----------
+
+const canSeeAllGuidance = (user) => staff.can(user, 'leadership');
+const guidanceFile = (id) => (f) => path.join(guidance.dir(id), f.stored);
+
+function ownGuidance(req, res) {
+  const g = guidance.byId(req.params.id);
+  if (!g || (g.by !== req.user.id && !canSeeAllGuidance(req.user))) {
+    showMessage(res, req.user, 'Not found', 'No guidance with that code.', 404);
+    return null;
+  }
+  return g;
+}
+
+function runGuidance(g) {
+  return ai.enqueue(async () => {
+    try {
+      const { model, result } = await ai.guidance(g, views.site(), guidanceFile(g.id));
+      Object.assign(g, { status: 'done', model, result, error: null });
+    } catch (err) {
+      console.warn(`[ai] guidance ${g.id}: ${err.message}`);
+      Object.assign(g, { status: 'failed', error: err.message });
+    }
+    await guidance.update(g);
+  });
+}
+
+app.get('/staff/guidance', auth.requireStaff, (req, res) => send(res, views.guidanceHome(req.user, guidance.visibleTo(req.user, canSeeAllGuidance(req.user)))));
+
+app.post('/staff/guidance', auth.requireStaff, async (req, res, next) => {
+  try {
+    if (!ai.enabled()) return showMessage(res, req.user, 'Claude is off', 'Guidance needs Claude: add an Anthropic API key in the server settings.', 503);
+    const id = guidance.newId();
+    const parsed = await uploads.parse(req, guidance.dir(id));
+    if (!auth.checkCsrf(req, parsed.values._csrf)) return showMessage(res, req.user, 'Please try again', 'Reload the page and try again.', 400);
+    const situation = String(parsed.values.situation || '').trim().slice(0, 4000);
+    const shots = parsed.files.shots || [];
+    const ticketRef = String(parsed.values.ticketRef || '').trim().toUpperCase().slice(0, 12);
+    let error = parsed.problems.join(' ');
+    if (!error && !situation && !shots.length) error = 'Add some screenshots or describe what happened.';
+    if (!error && shots.length > 8) error = 'At most 8 screenshots.';
+    if (error) return send(res, views.guidanceHome(req.user, guidance.visibleTo(req.user, canSeeAllGuidance(req.user)), { error, situation, ticketRef }), 422);
+    const now = new Date().toISOString();
+    const g = guidance.create({
+      id,
+      by: req.user.id,
+      byName: req.user.name,
+      byRank: staff.rankLabel(req.user.rank),
+      situation,
+      ticketRef: /^FAD-[A-Z0-9]{6}$/.test(ticketRef) ? ticketRef : '',
+      files: await parsed.save(),
+      status: 'thinking',
+      followups: [],
+      createdAt: now,
+      updatedAt: now,
+    });
+    runGuidance(g);
+    res.redirect(303, `/staff/guidance/${g.id}`);
+  } catch (err) {
+    next(err);
+  }
+});
+
+app.get('/staff/guidance/:id', auth.requireStaff, (req, res) => {
+  const g = ownGuidance(req, res);
+  if (!g) return;
+  const sub = g.ticketRef && store.byRef(g.ticketRef);
+  const ticket = sub && canSeeForm(req.user, byId(sub.formId)) ? sub : null;
+  send(res, views.guidanceDetail(req.user, g, { ticket, info: req.query.added ? `Added to ${g.ticketRef} as a staff-only note.` : '' }));
+});
+
+app.get('/api/guidance/:id/stamp', auth.requireStaff, (req, res) => {
+  const g = guidance.byId(req.params.id);
+  if (!g || (g.by !== req.user.id && !canSeeAllGuidance(req.user))) return res.status(404).json({});
+  res.set('Cache-Control', 'no-store').json({ stamp: `${g.status}|${g.updatedAt}|${(g.followups || []).length}` });
+});
+
+app.post('/staff/guidance/:id/ask', auth.requireStaff, async (req, res) => {
+  const g = ownGuidance(req, res);
+  if (!g) return;
+  if (!auth.checkCsrf(req, req.body._csrf)) return showMessage(res, req.user, 'Please try again', 'Reload the page and try again.', 400);
+  const question = String(req.body.question || '').trim().slice(0, 2000);
+  if (!question || g.status !== 'done') return res.redirect(303, `/staff/guidance/${g.id}`);
+  const f = { at: new Date().toISOString(), by: req.user.name, question, answer: null };
+  try {
+    f.answer = await ai.enqueue(() => ai.guidanceFollowUp(g, views.site(), guidanceFile(g.id), question));
+  } catch (err) {
+    console.warn(`[ai] guidance follow-up ${g.id}: ${err.message}`);
+    f.error = 'Claude could not answer right now. Try again in a minute.';
+  }
+  g.followups.push(f);
+  await guidance.update(g);
+  res.redirect(303, `/staff/guidance/${g.id}#followups`);
+});
+
+app.post('/staff/guidance/:id/to-ticket', auth.requireStaff, async (req, res) => {
+  const g = ownGuidance(req, res);
+  if (!g) return;
+  if (!auth.checkCsrf(req, req.body._csrf)) return showMessage(res, req.user, 'Please try again', 'Reload the page and try again.', 400);
+  const sub = g.ticketRef && store.byRef(g.ticketRef);
+  if (!sub || !canSeeForm(req.user, byId(sub.formId)) || !g.result) return res.redirect(303, `/staff/guidance/${g.id}`);
+  const r = g.result;
+  const note = `Guidance ${g.id} from Claude:\n${r.summary}\n\nRules: ${r.rules.map((x) => x.rule).join(', ') || 'none broken'}\n\nSteps:\n${r.steps
+    .map((x, i) => `${i + 1}. ${x.title}: ${x.detail}`)
+    .join('\n')}`.slice(0, 4000);
+  addEvent(sub, req.user, 'note', { note, internal: true });
+  await store.update(sub);
+  res.redirect(303, `/staff/guidance/${g.id}?added=1`);
+});
+
+app.get('/guidance-files/:id/:name', auth.requireStaff, (req, res) => {
+  const g = guidance.byId(req.params.id);
+  const file = g && (g.by === req.user.id || canSeeAllGuidance(req.user)) && !g.filesPurged && g.files.find((f) => f.stored === req.params.name);
+  if (!file) return res.status(404).send('Not found');
+  res.set('Cache-Control', 'private, max-age=3600');
+  res.type(file.type).sendFile(guidanceFile(g.id)(file));
+});
+
 app.get('/staff/:ref', auth.requireStaff, (req, res) => {
   const [sub, form] = staffTicket(req, res);
   if (sub) send(res, views.staffDetail(req.user, sub, form));
@@ -484,7 +603,11 @@ function start() {
   console.log(ai.enabled() ? `[ai] Claude is on (${config.ai.model}). Auto-ask: ${config.ai.autoAskMissing}, auto-answer: ${config.ai.autoAnswer}.` : '[ai] Claude is off (no ANTHROPIC_API_KEY).');
 
   store.purgeOldUploads();
-  setInterval(store.purgeOldUploads, 6 * 3600_000).unref();
+  guidance.purgeOld();
+  setInterval(() => {
+    store.purgeOldUploads();
+    guidance.purgeOld();
+  }, 6 * 3600_000).unref();
 
   const server = app.listen(config.port, '0.0.0.0', () => {
     console.log(`FAD site listening on port ${config.port} (version ${updater.version()})`);

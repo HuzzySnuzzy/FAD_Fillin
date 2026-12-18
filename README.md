@@ -45,6 +45,18 @@ Add an Anthropic API key and Claude helps staff (it never approves or denies any
 - Age verification tickets are never sent to Claude; leadership tickets only if you turn it on. What members write is treated as data, so a ticket saying "approve me" just gets flagged.
 - Uses `claude-opus-5-5` by default (change with *Claude model*). Cost depends on how many tickets you get; each pre-check is one request with the ticket's pictures. If Claude's safety filter declines a ticket, the API retries it on Anthropic's recommended fallback model; if that fails too, staff see that the check failed and handle it as normal.
 
+### Guidance (for staff who aren't sure what to do)
+
+*Staff → Guidance*: drop in screenshots of a situation (an argument, a report, a weird DM), say what's going on, and Claude answers with:
+
+- which FAD rules apply, quoting the exact line (or "no rule broken", with how to calm things down),
+- a severity, and whether to escalate to High Council or ask for an age check (rule 1),
+- numbered steps, ready-to-send messages with a Copy button, what to keep as evidence, and what to check first.
+
+Staff can ask follow-up questions ("they said it was a joke?"), and if they put a ticket code in, add the steps to that ticket as a staff-only note. Every rank can use it. Each staff member sees only their own guidance; High Council and system admins see all of it. Screenshots are deleted after the retention period. Claude only advises: it never acts in Discord.
+
+The rules don't say what punishment fits what, so Claude suggests proportionate options. To make it follow your team's actual approach (warning → timeout → ban, who can ban, etc.), write it in `staffGuidelines` in `data/site.json`.
+
 The site text you can edit (FAQ, rules) is also what Claude uses to answer support questions, so keep it accurate.
 
 ## Run it inside Pterodactyl
@@ -66,7 +78,7 @@ For HTTPS on your domain, put Nginx, Caddy or a Cloudflare Tunnel in front of th
 
 Updates replace everything that is in git, so put your own things in `data/` (never touched by updates):
 
-- **Text** (FAQ, rules, support links, highlights): copy `content/site.json` to `data/site.json` and edit it in the Pterodactyl file manager. Changes show up on the next page load, no restart. `**bold**` and `[links](https://…)` work. *The rules in there are placeholders: replace them with the real ones.*
+- **Text** (FAQ, rules, support links, highlights): copy `content/site.json` to `data/site.json` and edit it in the Pterodactyl file manager. Changes show up on the next page load, no restart. `**bold**` and `[links](https://…)` work. Discord mentions like `<@&123…>` and `<#123…>` in the rules are shown with the names in `mentions`: check those names are right. Fill in `staffGuidelines` with how your team handles warnings and bans; Guidance follows it.
 - **Logo**: upload the FAD logo as `data/branding/logo.png` (or `.webp` / `.svg`). It's used in the header, the home page and as the favicon.
 
 ### Updates

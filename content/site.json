@@ -1,5 +1,5 @@
 {
-  "_readme": "Edit this file to change the website's text. It is NOT overwritten by updates if you copy it to data/site.json and edit that copy instead (recommended on Pterodactyl). Use plain text; **bold** and [links](https://example.com) work.",
+  "_readme": "Edit this file to change the website's text. Copy it to data/site.json and edit that copy on the server: updates never overwrite data/. Claude also reads the rules, FAQ and staffGuidelines when it helps staff. Use plain text; **bold** and [links](https://example.com) work. Discord mentions like <@&123> show the name given in \"mentions\".",
   "name": "Furries After Dark",
   "short": "FAD",
   "tagline": "An 18+ furry community for night owls, artists, gamers and everyone in between.",
@@ -43,35 +43,96 @@
       "a": "The staff team, and for leadership tickets only the leadership team. See the [privacy page](/privacy) for details."
     }
   ],
-  "rulesIntro": "These rules are a starting point: staff, replace them with the real server rules in data/site.json.",
   "rules": [
     {
-      "title": "18+ only",
-      "text": "You must be 18 or older. Lying about your age gets you banned."
+      "title": "You are required to be 18 or older to join this server!",
+      "items": [
+        "We are **strictly** an 18+ server. **Do not join if you are not 18+.**",
+        "No underage jokes in any circumstance.",
+        "Any valid concerns over age, will require the user to verify, or leave the server."
+      ]
     },
     {
-      "title": "Be kind",
-      "text": "No harassment, hate speech, discrimination or targeted drama."
+      "title": "Respect Staff.",
+      "items": [
+        "Staff are here to help. Listen to them.",
+        "If you require staff assistance that is not immediate, please open an appropriate ticket. If it is immediate, please use the <@&1236418655601033296> ping.",
+        "Whilst not a rule, it is advised you do not block staff. If you are going to block a member of staff, you are voluntarily agreeing that warnings may be missed, and can result in punishment."
+      ]
     },
     {
-      "title": "Consent matters",
-      "text": "Respect boundaries in chat, DMs and roleplay. No means no."
+      "title": "Advertising.",
+      "items": [
+        "Do not attempt to advertise other Discord servers in our channels or Direct Messages of users. This can result in an immediate ban.",
+        "Links to Twitch/YouTube/Twitter and other socials are permitted only in <#1125849020930211961>",
+        "Only <@&1125856833974833203> are allowed to advertise commissions in appropriate channels (<#1329902529571459153>/<#1133202381182611538>). If you are not a verified artist/seller within the server and try to conduct business here this is strictly prohibited.",
+        "We take scamming very seriously and any attempt to do so will result in an immediate ban, this also includes pressuring users into commissioning you."
+      ]
     },
     {
-      "title": "Keep it in the right channel",
-      "text": "Adult content only in the channels marked for it. Check channel topics."
+      "title": "Chat Conduct.",
+      "items": [
+        "We will not tolerate unprovoked insults or instigating arguments. If you have problems with another user, take it out of the server.",
+        "We will not tolerate you ignoring a request to stop interacting with them. Respect boundaries. (Direct/indirect messages, pings, passive comments, negative DMs etc).",
+        "We will not tolerate negative/toxic attitudes, blackmail, rumors, threats of violence, doxing or hacking.",
+        "Do Not Interact (DNI's) will only be issued when other avenues of removing contact are not working (i.e block each other)."
+      ]
     },
     {
-      "title": "Credit artists",
-      "text": "Never repost art without permission and credit. No AI art posted as your own."
+      "title": "Inappropriate Jokes/Discussions.",
+      "items": [
+        "We will not tolerate political, religious or controversial topics being discussed in the server.",
+        "Please keep harsh, suicidal jokes, promoting self-harm, jokes about being underage, excessive personal attacks away from this server."
+      ]
     },
     {
-      "title": "No unsolicited DMs or advertising",
-      "text": "Ask before DMing people. Advertise only where allowed."
+      "title": "Banned Content.",
+      "items": [
+        {
+          "text": "The following content is not allowed in this server.",
+          "items": [
+            "Child Pornography.",
+            "Bestiality",
+            "Cub/Age Regression/ABDL.",
+            "Loli/Shota.",
+            "Animal Cruelty.",
+            "Death.",
+            "Extreme kinks: Scat, Puke/Vomit, Gore, NSFW Feral.",
+            "Aged Up Characters (characters that are underage but depicted in adult settings).",
+            "Anything depicting true non-consensual play.",
+            "Not using spoilers for major media.",
+            "AI Art (in art/yiff related channels)."
+          ]
+        }
+      ]
     },
     {
-      "title": "Listen to staff",
-      "text": "If you disagree with a decision, open a ticket instead of arguing in chat."
+      "title": "Extreme Content",
+      "items": [
+        "It is deemed acceptable for extreme kinks to be mentioned occasionally in server chat channels (as a joke, for example).",
+        {
+          "text": "The following content is considered extreme (this is subject to change):",
+          "items": [
+            "Watersports.",
+            "Sounding.",
+            "Farting/Gas.",
+            "Vore.",
+            "Body Modifications."
+          ]
+        }
+      ]
+    },
+    {
+      "title": "Sexual IRL Images.",
+      "items": [
+        "Any content that shows (or could be considered) sexual imagery of people in real life must be kept within the dedicated 18+ text/voice channels only. This includes memes showing IRL nudity. Patreon channels are allowed this in the circumstance that the owner of the channel grants explicit permission, as well as the channel is locked down to Verified 18+ users only."
+      ]
+    },
+    {
+      "title": "Speak in English.",
+      "items": [
+        "We are an English speaking server. We cannot moderate messages and content easily in other languages."
+      ]
     }
   ],
   "supportIntro": "Furries After Dark is run by volunteers. Server boosts and donations keep the Minecraft server, bots and website running.",
@@ -94,5 +155,13 @@
       "label": "Privacy Policy",
       "url": "/privacy"
     }
-  ]
+  ],
+  "mentions": {
+    "1236418655601033296": "@Staff",
+    "1125856833974833203": "@Verified Artist/Seller",
+    "1125849020930211961": "#self-promo",
+    "1329902529571459153": "#commissions",
+    "1133202381182611538": "#price-lists"
+  },
+  "staffGuidelines": "(Staff only, used by the Guidance page.) Write how FAD staff handle things here, for example: the warning → mute → kick → ban ladder, how long mutes are, which rank may ban, when to involve High Council, and where to log punishments. Until this is filled in, Claude suggests proportionate options and says the decision is yours."
 }

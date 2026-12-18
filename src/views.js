@@ -14,7 +14,7 @@ const esc = (v) =>
 
 // **bold** and [text](https://link or /path), nothing else.
 function md(text) {
-  return esc(text)
+  return esc(resolveMentions(text))
     .replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>')
     .replace(/\[([^\]]+)\]\(((?:https?:\/\/|\/)[^)\s]*)\)/g, (_, label, url) => {
       const external = url.startsWith('http');
@@ -22,22 +22,7 @@ function md(text) {
     });
 }
 
-// Site text: data/site.json (kept across updates) wins over content/site.json.
-let siteCache = { mtime: 0, file: '', data: null };
-function site() {
-  const custom = path.join(config.dataDir, 'site.json');
-  const file = fs.existsSync(custom) ? custom : path.join(config.root, 'content', 'site.json');
-  const mtime = fs.statSync(file).mtimeMs;
-  if (siteCache.file !== file || siteCache.mtime !== mtime) {
-    try {
-      siteCache = { file, mtime, data: JSON.parse(fs.readFileSync(file, 'utf8')) };
-    } catch (err) {
-      console.error(`[site] ${file} is not valid JSON (${err.message}); keeping the previous text.`);
-      if (!siteCache.data) siteCache.data = JSON.parse(fs.readFileSync(path.join(config.root, 'content', 'site.json'), 'utf8'));
-    }
-  }
-  return siteCache.data;
-}
+const { site, resolveMentions } = require('./content');
 
 function logoSrc() {
   for (const name of ['logo.png', 'logo.webp', 'logo.svg']) {
@@ -62,6 +47,7 @@ function layout({ title, user, body, active = '', description }) {
     ['/support-us', 'Support us'],
   ];
   if (user && user.staff) nav.push(['/staff', 'Staff']);
+  if (user && user.staff && ai.enabled()) nav.push(['/staff/guidance', 'Guidance']);
   if (user && user.sysadmin) nav.push(['/admin/staff', 'Admin']);
   const navHtml = nav
     .map(([href, label]) => `<a href="${href}"${active === href ? ' class="active" aria-current="page"' : ''}>${label}</a>`)
@@ -157,8 +143,13 @@ function rules(user) {
     title: 'Rules',
     active: '/rules',
     body: `<section class="page"><h1>Rules</h1>${s.rulesIntro ? `<p class="muted">${md(s.rulesIntro)}</p>` : ''}
-    <ol class="rules">${(s.rules || []).map((r) => `<li><h3>${esc(r.title)}</h3><p>${md(r.text)}</p></li>`).join('')}</ol></section>`,
+    <ol class="rules">${(s.rules || []).map((r) => `<li><h3>${md(r.title)}</h3>${r.text ? `<p>${md(r.text)}</p>` : ''}${ruleItems(r.items)}</li>`).join('')}</ol></section>`,
   });
+}
+
+function ruleItems(items) {
+  if (!items || !items.length) return '';
+  return `<ul>${items.map((it) => (typeof it === 'string' ? `<li>${md(it)}</li>` : `<li>${md(it.text)}${ruleItems(it.items)}</li>`)).join('')}</ul>`;
 }
 
 function supportUs(user) {
@@ -193,7 +184,7 @@ function privacy(user) {
 </ul>
 <h2>Who sees it</h2>
 <p>Only the ${esc(s.name)} staff team, or for leadership tickets only the leadership team. A summary of new tickets is posted in a private staff channel on Discord (for age verification only a link, never the pictures).</p>
-${ai.enabled() ? `<h2>Claude</h2><p>To help our volunteer staff, tickets (except age verification${config.ai.leadership ? '' : ' and leadership tickets'}) are pre-checked by Claude, an AI made by Anthropic, through Anthropic's API. Claude checks that a ticket has what staff need and drafts replies. It never approves or denies anything: staff decide.</p>` : ''}
+${ai.enabled() ? `<h2>Claude</h2><p>To help our volunteer staff, tickets (except age verification${config.ai.leadership ? '' : ' and leadership tickets'}) are pre-checked by Claude, an AI made by Anthropic, through Anthropic's API. Claude checks that a ticket has what staff need and drafts replies. It never approves or denies anything: staff decide. Staff can also show Claude screenshots of a situation in the server to get advice on applying our rules; those screenshots are deleted after ${config.retentionDays} days.</p>` : ''}
 <h2>How long</h2>
 <p>Age verification pictures are deleted the moment staff approve or deny the ticket, or you close it. Other pictures are deleted ${config.retentionDays > 0 ? `${config.retentionDays} days` : 'some time'} after the ticket is finished. Ask staff in a ticket if you want your answers deleted sooner.</p>
 <h2>What we don't do</h2>
@@ -584,6 +575,108 @@ function snowflakeDate(id) {
   }
 }
 
+// ---------- Guidance ----------
+
+const SEVERITY = {
+  no_rule_broken: ['ok', 'No rule broken'],
+  minor: ['neutral', 'Minor'],
+  moderate: ['warn', 'Moderate'],
+  serious: ['bad', 'Serious'],
+  critical: ['bad', 'Critical'],
+};
+
+function guidanceHome(user, list, { error = '', situation = '', ticketRef = '' } = {}) {
+  const off = !ai.enabled();
+  const form = off
+    ? '<div class="alert">Guidance needs Claude. Add an Anthropic API key in the server settings.</div>'
+    : `<form method="post" action="/staff/guidance" enctype="multipart/form-data" class="fill" data-max-mb="${config.maxUploadMb}">
+<input type="hidden" name="_csrf" value="${esc(user.csrf)}">
+${error ? `<div class="alert" role="alert">${esc(error)}</div>` : ''}
+<div class="field"><label for="f-shots">Screenshots</label>
+<div class="drop" data-max="8" data-min="0"><input type="file" id="f-shots" name="shots" accept="image/png,image/jpeg,image/webp,image/gif" multiple><p class="drop-text">Drop up to 8 screenshots here or <u>browse</u>. Crop out anything not needed.</p><div class="previews"></div></div>
+<p class="help">⚠️ Never upload anything showing minors, or banned content from rule 6. Describe it in words instead and report it to Discord (dis.gd/report).</p></div>
+<div class="field"><label for="f-situation">What's going on?</label>
+<textarea id="f-situation" name="situation" rows="5" maxlength="4000" placeholder="e.g. Two members are arguing in #general, one keeps pinging the other after being asked to stop. What do I do and what do I say?">${esc(situation)}</textarea></div>
+<div class="field"><label for="f-ticket">Ticket code <span class="muted">(optional)</span></label>
+<input type="text" id="f-ticket" name="ticketRef" maxlength="12" placeholder="FAD-XXXXXX" value="${esc(ticketRef)}">
+<p class="help">If this is about a ticket, you can add Claude's steps to it as a staff-only note.</p></div>
+<button class="btn btn-primary">Ask Claude</button></form>`;
+  const rows = list.length
+    ? `<table class="list"><thead><tr><th>Code</th><th>Asked by</th><th>About</th><th>Result</th><th>When</th></tr></thead><tbody>${list
+        .slice(0, 50)
+        .map((g) => {
+          const sev = g.result && SEVERITY[g.result.severity];
+          return `<tr><td><a href="/staff/guidance/${esc(g.id)}"><code>${esc(g.id)}</code></a></td><td>${esc(g.byName)}</td><td>${esc(
+            (g.result?.summary || g.situation || 'Screenshots').slice(0, 90)
+          )}</td><td>${sev ? `<span class="rec rec-${sev[0]}">${sev[1]}</span>` : g.status === 'failed' ? '<span class="muted">Failed</span>' : '<span class="muted">Thinking…</span>'}</td><td class="muted small">${esc(fmtDate(g.createdAt))}</td></tr>`;
+        })
+        .join('')}</tbody></table>`
+    : '<p class="muted">No guidance asked yet.</p>';
+  return layout({
+    user,
+    title: 'Guidance · Staff',
+    active: '/staff/guidance',
+    body: `<section class="page narrow"><h1>🧭 Guidance</h1>
+<p class="lead">Not sure what to do or say? Show Claude the screenshots and it gives you steps that follow FAD's rules, plus messages you can send. You decide: Claude only advises.</p>
+${form}
+<h2>${staffRanks.can(user, 'leadership') ? 'All guidance' : 'Your guidance'}</h2>${rows}
+<p class="small muted">Only you${staffRanks.can(user, 'leadership') ? '' : ' and High Council'} can see your guidance. Screenshots are deleted after ${config.retentionDays} days.</p></section>`,
+  });
+}
+
+function guidanceResult(g) {
+  if (g.status === 'thinking') return '<div class="ai-panel"><p class="muted">🤔 Claude is looking at this… the page updates by itself.</p></div>';
+  if (g.status === 'failed' || !g.result) return `<div class="ai-panel"><p>Claude couldn't answer this one${g.error ? `: ${esc(g.error)}` : ''}. Ask a senior staff member, or try again with a description.</p></div>`;
+  const r = g.result;
+  const sev = SEVERITY[r.severity] || ['info', r.severity];
+  const copy = (text) => `<button type="button" class="btn btn-ghost btn-sm" data-copy-text="${esc(text)}">Copy</button>`;
+  return `<div class="ai-panel guidance">
+<p><span class="rec rec-${sev[0]}">${esc(sev[1])}</span>${r.escalate.needed ? ` <span class="badge prio-high">⬆ Escalate to ${esc(r.escalate.to || 'High Council')}</span>` : ''}${r.needs_age_check ? ' <span class="badge prio-high">🔞 Age check needed</span>' : ''}</p>
+<p>${esc(r.summary)}</p>
+${r.rules.length ? `<h2>Rules that apply</h2><ul class="rule-hits">${r.rules.map((x) => `<li><strong>${esc(x.rule)}</strong><blockquote>${esc(resolveMentions(x.quote))}</blockquote><span>${esc(x.why)}</span></li>`).join('')}</ul>` : ''}
+<h2>What to do</h2><ol class="steps">${r.steps.map((x) => `<li><strong>${esc(x.title)}</strong><br>${esc(x.detail)}</li>`).join('')}</ol>
+${r.messages.length ? `<h2>What to say</h2>${r.messages.map((m) => `<div class="say"><div class="say-head"><span class="muted">To ${esc(m.to)}</span>${copy(m.text)}</div><p class="pre">${esc(m.text)}</p></div>`).join('')}` : ''}
+${r.escalate.needed && r.escalate.why ? `<p><strong>Why escalate:</strong> ${esc(r.escalate.why)}</p>` : ''}
+${r.keep_as_evidence.length ? `<p><strong>Keep as evidence:</strong></p><ul>${r.keep_as_evidence.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>` : ''}
+${r.unclear.length ? `<div class="flags"><strong>Check before acting:</strong><ul>${r.unclear.map((x) => `<li>${esc(x)}</li>`).join('')}</ul></div>` : ''}
+<p class="small muted">Answered by ${esc(g.model || 'Claude')}. Claude can be wrong: you and your team make the call.</p></div>`;
+}
+
+function guidanceDetail(user, g, { ticket = null, info = '' } = {}) {
+  const shots = g.files.length
+    ? g.filesPurged
+      ? '<p class="muted">Screenshots deleted.</p>'
+      : `<div class="gallery">${g.files.map((f) => `<a href="/guidance-files/${esc(g.id)}/${esc(f.stored)}" target="_blank" rel="noopener"><img src="/guidance-files/${esc(g.id)}/${esc(f.stored)}" alt="${esc(f.original || '')}" loading="lazy"></a>`).join('')}</div>`
+    : '';
+  const followups = (g.followups || [])
+    .map((f) => `<li><p><strong>${esc(f.by)}:</strong> ${esc(f.question)}</p>${f.answer ? `<div class="ai-panel"><p class="pre">${esc(f.answer)}</p></div>` : `<p class="muted">${esc(f.error || '')}</p>`}</li>`)
+    .join('');
+  const toTicket =
+    ticket && g.result
+      ? `<form method="post" action="/staff/guidance/${esc(g.id)}/to-ticket" class="inline"><input type="hidden" name="_csrf" value="${esc(user.csrf)}"><button class="btn btn-ghost btn-sm">Add steps to ${esc(ticket.ref)} as staff note</button></form> <a class="btn btn-ghost btn-sm" href="/staff/${esc(ticket.ref)}">Open ${esc(ticket.ref)}</a>`
+      : '';
+  const ask =
+    g.status === 'done'
+      ? `<form method="post" action="/staff/guidance/${esc(g.id)}/ask" class="fill"><input type="hidden" name="_csrf" value="${esc(user.csrf)}">
+<div class="field"><label for="f-q">Ask a follow-up</label><textarea id="f-q" name="question" rows="3" maxlength="2000" placeholder="e.g. They replied saying it was a joke. Does that change anything?"></textarea></div>
+<button class="btn btn-info">Ask</button></form>`
+      : '';
+  return layout({
+    user,
+    title: `${g.id} · Guidance`,
+    active: '/staff/guidance',
+    body: `<section class="page narrow"${g.status === 'thinking' ? ` data-poll="/api/guidance/${esc(g.id)}/stamp" data-every="4000" data-stamp="${esc(`${g.status}|${g.updatedAt}|${(g.followups || []).length}`)}"` : ''}><p class="crumbs"><a href="/staff/guidance">Guidance</a> /</p>
+<h1>🧭 Guidance <code class="ref-small">${esc(g.id)}</code></h1>
+${info ? `<div class="alert ok">${esc(info)}</div>` : ''}
+<p class="muted small">Asked by ${esc(g.byName)} (${esc(g.byRank)}) · ${esc(fmtDate(g.createdAt))}${g.ticketRef ? ` · about <code>${esc(g.ticketRef)}</code>` : ''}</p>
+${g.situation ? `<p class="pre">${esc(g.situation)}</p>` : ''}${shots}
+${guidanceResult(g)}
+${toTicket ? `<p>${toTicket}</p>` : ''}
+${followups ? `<h2 id="followups">Follow-ups</h2><ol class="thread plain">${followups}</ol>` : ''}
+${ask}</section>`,
+  });
+}
+
 function message(user, title, text, status = 200) {
   return { status, html: layout({ user, title, body: `<section class="page narrow center"><h1>${esc(title)}</h1><p class="lead">${md(text)}</p><a class="btn btn-ghost" href="/">Home</a></section>` }) };
 }
@@ -603,5 +696,7 @@ module.exports = {
   staffList,
   staffDetail,
   adminStaff,
+  guidanceHome,
+  guidanceDetail,
   message,
 };
