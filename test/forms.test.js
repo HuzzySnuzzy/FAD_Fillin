@@ -28,7 +28,8 @@ test('entry form needs the inviter only when invited by a friend', () => {
   const form = byId('entry');
   const base = { age: '36', about: 'A friendly fun person who enjoys meeting people and drawing.', rules: 'on' };
   assert.ok(validate(form, { ...base, foundVia: 'Invited by a friend' }, {}).errors.invitedBy);
-  const disboard = validate(form, { ...base, foundVia: 'Disboard', invitedBy: 'ignored' }, {});
+  assert.ok(validate(form, { ...base, foundVia: 'A Discord server list' }, {}).errors.foundDetails, 'must say which list');
+  const disboard = validate(form, { ...base, foundVia: 'A Discord server list', foundDetails: 'Disboard', invitedBy: 'ignored' }, {});
   assert.deepStrictEqual(disboard.errors, {});
   assert.strictEqual(disboard.clean.invitedBy, undefined);
 });
